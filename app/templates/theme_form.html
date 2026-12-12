@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Farbschema bearbeiten' if edit_key else 'Neues Farbschema' }} – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>{{ 'Farbschema bearbeiten' if edit_key else 'Neues Farbschema' }}</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post" class="stack-form">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <fieldset>
+    <legend>Allgemein</legend>
+    <div class="row-grid-3">
+      <label class="inline-label">Name
+        <input name="name" value="{{ form.name }}" required maxlength="40">
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Farben (Hex, z. B. #2c5f8a)</legend>
+    <div class="row-grid-3">
+      <label class="inline-label">Primärfarbe
+        <span class="swatch swatch-a" style="background: {{ form.primary }}"></span>
+        <input name="primary" value="{{ form.primary }}" pattern="#[0-9a-fA-F]{6}" required class="color-text">
+      </label>
+      <label class="inline-label">Primärfarbe dunkel
+        <span class="swatch swatch-a" style="background: {{ form.primary_dark }}"></span>
+        <input name="primary_dark" value="{{ form.primary_dark }}" pattern="#[0-9a-fA-F]{6}" required class="color-text">
+      </label>
+      <label class="inline-label">Hintergrund
+        <span class="swatch swatch-a" style="background: {{ form.bg }}; border: 1px solid var(--border)"></span>
+        <input name="bg" value="{{ form.bg }}" pattern="#[0-9a-fA-F]{6}" required class="color-text">
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Dunkles Theme (optional)</legend>
+    <label class="inline-label">
+      <input type="checkbox" name="dark" {{ 'checked' if form.dark }}>
+      Zusätzliche Variablen für dunkles Theme ausgeben (Text-, Karten- und Rahmenfarben)
+    </label>
+    <div class="row-grid-3">
+      <label class="inline-label">Textfarbe
+        <input name="text" value="{{ form.text }}" placeholder="#e8edf2" pattern="#[0-9a-fA-F]{6}" class="color-text">
+      </label>
+      <label class="inline-label">Sekundärer Text
+        <input name="muted" value="{{ form.muted }}" placeholder="#9fb0c0" pattern="#[0-9a-fA-F]{6}" class="color-text">
+      </label>
+      <label class="inline-label">Kartenfläche
+        <input name="card" value="{{ form.card }}" placeholder="#24303e" pattern="#[0-9a-fA-F]{6}" class="color-text">
+      </label>
+      <label class="inline-label">Rahmenfarbe
+        <input name="border" value="{{ form.border }}" placeholder="#3a4a5c" pattern="#[0-9a-fA-F]{6}" class="color-text">
+      </label>
+    </div>
+    <p class="muted">Leere Felder bei dunklen Themes erhalten sinnvolle Standardwerte.</p>
+  </fieldset>
+
+  <div class="row-actions">
+    <button class="btn btn-primary" type="submit">Speichern</button>
+    <a class="btn" href="{{ url_for('admin.themes') }}">Abbrechen</a>
+  </div>
+</form>
+
+<section>
+  <h2>Vorlage übernehmen</h2>
+  <p class="muted">Farbwerte eines eingebauten Schemas als Ausgangspunkt nutzen:</p>
+  <div class="theme-picker" style="margin-top: 0.4rem">
+    {% for key, theme in presets.items() %}
+    <a class="btn btn-small" href="{{ url_for('admin.theme_new', preset=key) }}">{{ theme.name }}</a>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

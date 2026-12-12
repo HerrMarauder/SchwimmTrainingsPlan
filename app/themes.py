@@ -50,9 +50,83 @@ THEMES = {
 
 DEFAULT_THEME = "ozean"
 
+DEFAULT_DARK_TEXT = "#e8edf2"
+DEFAULT_DARK_MUTED = "#9fb0c0"
+DEFAULT_DARK_CARD = "#24303e"
+DEFAULT_DARK_BORDER = "#3a4a5c"
 
-def get_scheme(key: str | None) -> dict:
-    return THEMES.get(key or "", THEMES[DEFAULT_THEME])
+
+def get_scheme(key: str | None, db=None) -> dict:
+    scheme = THEMES.get(key or "")
+    if scheme is not None:
+        return scheme
+    if db is not None and key:
+        row = db.execute(
+            "SELECT * FROM custom_schemes WHERE key = ?", (key,)
+        ).fetchone()
+        if row is not None:
+            return scheme_from_row(row)
+    return THEMES[DEFAULT_THEME]
+
+
+def scheme_from_row(row) -> dict:
+    scheme = {
+        "name": row["name"],
+        "primary": row["color_primary"],
+        "primary_dark": row["color_primary_dark"],
+        "bg": row["color_bg"],
+        "custom": True,
+    }
+    if row["is_dark"]:
+        scheme["dark"] = True
+        scheme["text"] = row["color_text"] or DEFAULT_DARK_TEXT
+        scheme["muted"] = row["color_muted"] or DEFAULT_DARK_MUTED
+        scheme["card"] = row["color_card"] or DEFAULT_DARK_CARD
+        scheme["border"] = row["color_border"] or DEFAULT_DARK_BORDER
+    return scheme
+
+
+def load_custom_schemes(db) -> dict:
+    schemes = {}
+    for row in db.execute(
+        "SELECT * FROM custom_schemes ORDER BY name COLLATE NOCASE"
+    ).fetchall():
+        schemes[row["key"]] = scheme_from_row(row)
+    return schemes
+
+
+def available_schemes(db) -> dict:
+    schemes = dict(THEMES)
+    schemes.update(load_custom_schemes(db))
+    return schemes
+
+
+def get_default_scheme_key(db) -> str:
+    row = db.execute(
+        "SELECT value FROM settings WHERE key = 'default_scheme'"
+    ).fetchone()
+    if row is None or row["value"] not in available_schemes(db):
+        return DEFAULT_THEME
+    return row["value"]
+
+
+def slugify_key(name: str) -> str:
+    slug = "".join(
+        ch if ch.isalnum() else "-" for ch in name.lower().strip()
+    )
+    slug = "-".join(part for part in slug.split("-") if part)
+    return f"custom-{slug or 'schema'}"
+
+
+def unique_key(db, base: str) -> str:
+    key = base
+    n = 2
+    while db.execute(
+        "SELECT 1 FROM custom_schemes WHERE key = ?", (key,)
+    ).fetchone() is not None:
+        key = f"{base}-{n}"
+        n += 1
+    return key
 
 
 def build_css(scheme: dict) -> str:

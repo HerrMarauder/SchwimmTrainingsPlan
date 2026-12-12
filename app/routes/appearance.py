@@ -2,29 +2,20 @@ from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from ..auth import login_required, role_required
 from ..db import get_db
-from ..themes import DEFAULT_THEME, THEMES
+from ..themes import available_schemes, get_default_scheme_key
 
 bp = Blueprint("appearance", __name__)
-
-
-def get_default_scheme() -> str:
-    db = get_db()
-    row = db.execute(
-        "SELECT value FROM settings WHERE key = 'default_scheme'"
-    ).fetchone()
-    if row is None or row["value"] not in THEMES:
-        return DEFAULT_THEME
-    return row["value"]
 
 
 @bp.route("/profil/darstellung", methods=["GET", "POST"])
 @login_required
 def profile():
     db = get_db()
+    schemes = available_schemes(db)
     saved = False
     if request.method == "POST":
         scheme = request.form.get("scheme", "")
-        if scheme not in THEMES:
+        if scheme not in schemes:
             scheme = ""
         db.execute(
             "UPDATE users SET color_scheme = ? WHERE id = ?",
@@ -35,35 +26,16 @@ def profile():
         saved = True
     return render_template(
         "appearance.html",
-        themes=THEMES,
+        themes=schemes,
         selected=g.user["color_scheme"],
-        default_scheme=get_default_scheme(),
+        default_scheme=get_default_scheme_key(db),
         is_admin_page=False,
         saved=saved,
+        manage_url=url_for("admin.themes") if g.user["role"] == "admin" else None,
     )
 
 
 @bp.route("/einstellungen/darstellung", methods=["GET", "POST"])
 @role_required("admin")
 def admin_default():
-    db = get_db()
-    saved = False
-    if request.method == "POST":
-        scheme = request.form.get("scheme", DEFAULT_THEME)
-        if scheme not in THEMES:
-            scheme = DEFAULT_THEME
-        db.execute(
-            "INSERT INTO settings (key, value) VALUES ('default_scheme', ?)"
-            " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (scheme,),
-        )
-        db.commit()
-        saved = True
-    return render_template(
-        "appearance.html",
-        themes=THEMES,
-        selected=get_default_scheme(),
-        default_scheme=get_default_scheme(),
-        is_admin_page=True,
-        saved=saved,
-    )
+    return redirect(url_for("admin.appearance"))

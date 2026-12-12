@@ -1,0 +1,283 @@
+import re
+
+from flask import Blueprint, redirect, render_template, request, url_for
+
+from ..auth import role_required
+from ..db import get_db
+from ..themes import (
+    THEMES,
+    DEFAULT_THEME,
+    slugify_key,
+    unique_key,
+)
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+COLOR_RE = re.compile(r"^#[0-9a-f]{6}$")
+
+COLOR_LABELS = {
+    "primary": "Primärfarbe",
+    "primary_dark": "Primärfarbe dunkel",
+    "bg": "Hintergrund",
+    "text": "Textfarbe",
+    "muted": "Sekundärer Text",
+    "card": "Kartenfläche",
+    "border": "Rahmenfarbe",
+}
+
+
+@bp.route("/")
+@role_required("admin")
+def dashboard():
+    db = get_db()
+    stats = {
+        "users": db.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"],
+        "courses": db.execute("SELECT COUNT(*) AS c FROM courses").fetchone()["c"],
+        "plans": db.execute(
+            "SELECT COUNT(*) AS c FROM training_plans"
+        ).fetchone()["c"],
+        "exercises": db.execute(
+            "SELECT COUNT(*) AS c FROM exercises"
+        ).fetchone()["c"],
+        "tags": db.execute("SELECT COUNT(*) AS c FROM tags").fetchone()["c"],
+        "custom_schemes": db.execute(
+            "SELECT COUNT(*) AS c FROM custom_schemes"
+        ).fetchone()["c"],
+        "active_sessions": db.execute(
+            "SELECT COUNT(*) AS c FROM sessions"
+        ).fetchone()["c"],
+    }
+    oidc = bool(
+        db.execute(
+            "SELECT 1 FROM settings WHERE key = 'oidc_discovery'"
+        ).fetchone()
+    )
+    return render_template("admin.html", stats=stats, oidc_configured=oidc)
+
+
+@bp.route("/darstellung", methods=["GET", "POST"])
+@role_required("admin")
+def appearance():
+    from ..themes import available_schemes
+
+    db = get_db()
+    saved = False
+    if request.method == "POST":
+        scheme = request.form.get("scheme", "")
+        if scheme in available_schemes(db):
+            db.execute(
+                "INSERT INTO settings (key, value) VALUES ('default_scheme', ?)"
+                " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (scheme,),
+            )
+            db.commit()
+        saved = True
+    default_key = _default_key(db)
+    return render_template(
+        "appearance.html",
+        themes=available_schemes(db),
+        selected=default_key,
+        default_scheme=default_key,
+        is_admin_page=True,
+        saved=saved,
+        manage_url=url_for("admin.themes"),
+    )
+
+
+@bp.route("/darstellung/eigen")
+@role_required("admin")
+def themes():
+    db = get_db()
+    custom = db.execute(
+        "SELECT * FROM custom_schemes ORDER BY name COLLATE NOCASE"
+    ).fetchall()
+    return render_template(
+        "admin_themes.html",
+        custom=custom,
+        default_key=_default_key(db),
+        builtin=THEMES,
+    )
+
+
+@bp.route("/darstellung/eigen/neu", methods=["GET", "POST"])
+@role_required("admin")
+def theme_new():
+    db = get_db()
+    error = None
+    form = _empty_form()
+    preset = request.args.get("preset", "")
+    if request.method == "GET" and preset in THEMES:
+        form.update({
+            "primary": THEMES[preset]["primary"],
+            "primary_dark": THEMES[preset]["primary_dark"],
+            "bg": THEMES[preset]["bg"],
+        })
+    if request.method == "POST":
+        form = _form_from_request()
+        error = _validate(form)
+        if error is None:
+            key = unique_key(db, slugify_key(form["name"]))
+            _save(db, key, form, insert=True)
+            return redirect(url_for("admin.themes"))
+    return render_template(
+        "theme_form.html",
+        form=form,
+        error=error,
+        edit_key=None,
+        presets=THEMES,
+    )
+
+
+@bp.route("/darstellung/eigen/<key>/bearbeiten", methods=["GET", "POST"])
+@role_required("admin")
+def theme_edit(key):
+    db = get_db()
+    row = db.execute(
+        "SELECT * FROM custom_schemes WHERE key = ?", (key,)
+    ).fetchone()
+    if row is None:
+        return "Eigenes Farbschema nicht gefunden.", 404
+    error = None
+    form = None
+    if request.method == "POST":
+        form = _form_from_request()
+        error = _validate(form)
+        if error is None:
+            _save(db, key, form, insert=False)
+            return redirect(url_for("admin.themes"))
+    else:
+        form = {
+            "name": row["name"],
+            "primary": row["color_primary"],
+            "primary_dark": row["color_primary_dark"],
+            "bg": row["color_bg"],
+            "dark": bool(row["is_dark"]),
+            "text": row["color_text"],
+            "muted": row["color_muted"],
+            "card": row["color_card"],
+            "border": row["color_border"],
+        }
+    return render_template(
+        "theme_form.html",
+        form=form,
+        error=error,
+        edit_key=key,
+        presets=THEMES,
+    )
+
+
+@bp.route("/darstellung/eigen/<key>/loeschen", methods=["POST"])
+@role_required("admin")
+def theme_delete(key):
+    db = get_db()
+    row = db.execute(
+        "SELECT 1 FROM custom_schemes WHERE key = ?", (key,)
+    ).fetchone()
+    if row is None:
+        return "Eigenes Farbschema nicht gefunden.", 404
+    db.execute("DELETE FROM custom_schemes WHERE key = ?", (key,))
+    db.execute(
+        "UPDATE users SET color_scheme = '' WHERE color_scheme = ?", (key,)
+    )
+    default_row = db.execute(
+        "SELECT value FROM settings WHERE key = 'default_scheme'"
+    ).fetchone()
+    if default_row is not None and default_row["value"] == key:
+        db.execute("DELETE FROM settings WHERE key = 'default_scheme'")
+    db.commit()
+    return redirect(url_for("admin.themes"))
+
+
+def _default_key(db):
+    row = db.execute(
+        "SELECT value FROM settings WHERE key = 'default_scheme'"
+    ).fetchone()
+    if row is None:
+        return DEFAULT_THEME
+    from ..themes import available_schemes
+
+    if row["value"] not in available_schemes(db):
+        return DEFAULT_THEME
+    return row["value"]
+
+
+def _save(db, key, form, insert: bool):
+    if insert:
+        db.execute(
+            "INSERT INTO custom_schemes (key, name, color_primary,"
+            " color_primary_dark, color_bg, color_text, color_muted,"
+            " color_card, color_border, is_dark)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                key,
+                form["name"],
+                form["primary"],
+                form["primary_dark"],
+                form["bg"],
+                form["text"],
+                form["muted"],
+                form["card"],
+                form["border"],
+                1 if form["dark"] else 0,
+            ),
+        )
+    else:
+        db.execute(
+            "UPDATE custom_schemes SET name = ?, color_primary = ?,"
+            " color_primary_dark = ?, color_bg = ?, color_text = ?,"
+            " color_muted = ?, color_card = ?, color_border = ?, is_dark = ?"
+            " WHERE key = ?",
+            (
+                form["name"],
+                form["primary"],
+                form["primary_dark"],
+                form["bg"],
+                form["text"],
+                form["muted"],
+                form["card"],
+                form["border"],
+                1 if form["dark"] else 0,
+                key,
+            ),
+        )
+    db.commit()
+
+
+def _empty_form():
+    return {
+        "name": "",
+        "primary": "#2c5f8a",
+        "primary_dark": "#214a6b",
+        "bg": "#f4f6f9",
+        "dark": False,
+        "text": "",
+        "muted": "",
+        "card": "",
+        "border": "",
+    }
+
+
+def _form_from_request():
+    return {
+        "name": request.form.get("name", "").strip(),
+        "primary": request.form.get("primary", "").strip().lower(),
+        "primary_dark": request.form.get("primary_dark", "").strip().lower(),
+        "bg": request.form.get("bg", "").strip().lower(),
+        "dark": request.form.get("dark") == "on",
+        "text": request.form.get("text", "").strip().lower(),
+        "muted": request.form.get("muted", "").strip().lower(),
+        "card": request.form.get("card", "").strip().lower(),
+        "border": request.form.get("border", "").strip().lower(),
+    }
+
+
+def _validate(form) -> str | None:
+    if not form["name"]:
+        return "Bitte einen Namen angeben."
+    for field in ("primary", "primary_dark", "bg"):
+        if not COLOR_RE.match(form[field]):
+            return f"Ungültige Farbe im Feld {COLOR_LABELS[field]}."
+    for field in ("text", "muted", "card", "border"):
+        if form[field] and not COLOR_RE.match(form[field]):
+            return f"Ungültige Farbe im Feld {COLOR_LABELS[field]}."
+    return None

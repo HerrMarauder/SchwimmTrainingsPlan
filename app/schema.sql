@@ -125,6 +125,20 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS custom_schemes (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    color_primary TEXT NOT NULL,
+    color_primary_dark TEXT NOT NULL,
+    color_bg TEXT NOT NULL,
+    color_text TEXT NOT NULL DEFAULT '',
+    color_muted TEXT NOT NULL DEFAULT '',
+    color_card TEXT NOT NULL DEFAULT '',
+    color_border TEXT NOT NULL DEFAULT '',
+    is_dark INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS oidc_state (
     state TEXT PRIMARY KEY,
     code_verifier TEXT NOT NULL,

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Adminbereich – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>Adminbereich</h1>
+<p class="muted">Verwaltungsbereich – nur für Administratoren zugänglich.</p>
+
+<section class="admin-grid">
+  <a class="card admin-card" href="{{ url_for('users.index') }}">
+    <h2>Benutzerverwaltung</h2>
+    <p class="muted">{{ stats.users }} Benutzer, {{ stats.active_sessions }} aktive Session(s)</p>
+  </a>
+  <a class="card admin-card" href="{{ url_for('admin.appearance') }}">
+    <h2>Standard-Farbschema</h2>
+    <p class="muted">{{ stats.custom_schemes }} eigene(s) Farbschema/Schemata</p>
+  </a>
+  <a class="card admin-card" href="{{ url_for('admin.themes') }}">
+    <h2>Eigene Farbschemata</h2>
+    <p class="muted">Eigene Themes mit eigenen Farben erstellen und bearbeiten</p>
+  </a>
+</section>
+
+<section>
+  <h2>System</h2>
+  <table class="data-table">
+    <tbody>
+      <tr><th>Kurse</th><td>{{ stats.courses }}</td></tr>
+      <tr><th>Trainingspläne</th><td>{{ stats.plans }}</td></tr>
+      <tr><th>Übungen im Katalog</th><td>{{ stats.exercises }}</td></tr>
+      <tr><th>Tags</th><td>{{ stats.tags }}</td></tr>
+      <tr><th>OIDC (PocketID)</th><td>{{ 'Konfiguriert' if oidc_configured else 'Nicht konfiguriert' }}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}

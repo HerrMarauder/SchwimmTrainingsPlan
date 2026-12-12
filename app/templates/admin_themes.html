@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Eigene Farbschemata – Schwimmplaner{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Eigene Farbschemata</h1>
+  <div>
+    <a class="btn btn-primary" href="{{ url_for('admin.theme_new') }}">Neues Farbschema</a>
+    <a class="btn" href="{{ url_for('admin.appearance') }}">Standard festlegen</a>
+  </div>
+</div>
+<p class="muted">
+  Eigene Schemata stehen anschließend allen Benutzern unter
+  <a href="{{ url_for('appearance.profile') }}">Darstellung</a> zur Auswahl.
+  Eingebaute Schemata: {{ builtin.keys()|list|join(', ') }}.
+</p>
+
+{% if custom %}
+<table class="data-table">
+  <thead><tr><th>Name</th><th>Schlüssel</th><th>Vorschau</th><th>Typ</th><th></th></tr></thead>
+  <tbody>
+  {% for s in custom %}
+    <tr>
+      <td><strong>{{ s.name }}</strong>{% if default_key == s.key %} <span class="muted">(Standard)</span>{% endif %}</td>
+      <td class="muted">{{ s.key }}</td>
+      <td>
+        <span class="swatch swatch-a" style="background: {{ s.color_primary }}"></span>
+        <span class="swatch swatch-b" style="background: {{ s.color_primary_dark }}"></span>
+        <span class="swatch swatch-c" style="background: {{ s.color_bg }}; border: 1px solid var(--border)"></span>
+      </td>
+      <td>{{ 'dunkel' if s.is_dark else 'hell' }}</td>
+      <td class="actions">
+        <a class="btn btn-small" href="{{ url_for('admin.theme_edit', key=s.key) }}">Bearbeiten</a>
+        <form method="post" action="{{ url_for('admin.theme_delete', key=s.key) }}" class="inline"
+              onsubmit="return confirm('Farbschema {{ s.name }} wirklich löschen? Benutzer mit diesem Schema kehren zum Standard zurück.')">
+          <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+          <button class="btn btn-small btn-danger" type="submit">Löschen</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Noch keine eigenen Farbschemata vorhanden.</p>
+{% endif %}
+{% endblock %}
