@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Übung bearbeiten' if exercise else 'Neue Übung' }} – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>{{ 'Übung bearbeiten' if exercise else 'Neue Übung' }}</h1>
+<form method="post" class="stack-form">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <label>Titel
+    <input name="title" value="{{ exercise.title if exercise else '' }}" required>
+  </label>
+  <label>Inhalt / Beschreibung
+    <textarea name="content" rows="6" placeholder="Ausführliche Beschreibung der Übung">{{ exercise.content if exercise else '' }}</textarea>
+  </label>
+  <label>Ort
+    <input name="location" value="{{ exercise.location if exercise else '' }}" placeholder="z. B. Schwimmbecken / Nichtschwimmerbecken">
+  </label>
+  <label>Medien / Hilfsmittel
+    <input name="media" value="{{ exercise.media if exercise else '' }}" placeholder="z. B. 1 Brett / TN, Pullbuoys">
+  </label>
+  <label>Bemerkungen
+    <textarea name="remarks" rows="2">{{ exercise.remarks if exercise else '' }}</textarea>
+  </label>
+  <label>Kategorie
+    <select name="category_id">
+      <option value="">— keine —</option>
+      {% for cat in categories %}
+      <option value="{{ cat.id }}" {{ 'selected' if exercise and exercise.category_id == cat.id }}>{{ cat.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Neue Kategorie (optional)
+    <input name="new_category" placeholder="z. B. Wasser gewöhnen">
+  </label>
+  <label>Tags (durch Komma getrennt)
+    <input name="tags" value="{{ tags }}" placeholder="Brustschwimmen, Anfänger, Atmung">
+  </label>
+  <div>
+    <button class="btn btn-primary" type="submit">Speichern</button>
+    <a class="btn" href="{{ url_for('exercises.index') }}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

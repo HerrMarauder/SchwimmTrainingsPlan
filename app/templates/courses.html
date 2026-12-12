@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Kurse – Schwimmplaner{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Kurse &amp; Trainingspläne</h1>
+  {% if g.user.role != 'viewer' %}
+  <div>
+    <a class="btn btn-primary" href="{{ url_for('courses.create', folder=current_folder or '') }}">+ Neuer Kurs</a>
+    <a class="btn" href="{{ url_for('folders.create', parent=current_folder or '') }}">+ Neuer Ordner</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="layout-2col">
+  <aside class="folder-tree">
+    <h2>Ordner</h2>
+    <ul>
+      <li><a href="{{ url_for('courses.index') }}" class="{{ 'active' if not current_folder }}">Alle Kurse</a></li>
+      {{ render_folder(tree, current_folder) }}
+    </ul>
+  </aside>
+
+  <section>
+    <form class="searchbar" method="get">
+      <input type="search" name="q" placeholder="Kurse suchen…" value="{{ search }}">
+      {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder }}">{% endif %}
+      <button class="btn" type="submit">Suchen</button>
+    </form>
+
+    {% if crumbs %}
+    <p class="breadcrumbs">
+      <a href="{{ url_for('courses.index') }}">Alle</a>
+      {% for c in crumbs %} › <a href="{{ url_for('courses.index', folder=c.id) }}">{{ c.name }}</a>{% endfor %}
+    </p>
+    {% endif %}
+
+    <table class="data-table">
+      <thead>
+        <tr><th>Kurs</th><th>Ordner</th><th>Pläne</th><th>Gesamtplan</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for course in courses %}
+        <tr>
+          <td><a href="{{ url_for('courses.detail', course_id=course.id) }}"><strong>{{ course.title }}</strong></a>
+              {% if course.weekday %}<span class="muted">{{ course.weekday }}</span>{% endif %}</td>
+          <td>{{ course.folder_name or '—' }}</td>
+          <td>{{ course.plan_count }}</td>
+          <td>{{ course.total_minutes }} Min.</td>
+          <td class="actions">
+            {% if g.user.role != 'viewer' %}
+            <a class="btn btn-small" href="{{ url_for('courses.edit', course_id=course.id) }}">Bearbeiten</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">Keine Kurse gefunden.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+
+{% macro render_folder(nodes, current) %}
+{% for node in nodes %}
+<li>
+  <a href="{{ url_for('courses.index', folder=node.row.id) }}" class="{{ 'active' if current == node.row.id }}">
+    📁 {{ node.row.name }} <span class="muted">({{ node.course_count }})</span>
+  </a>
+  {% if node.children %}
+  <ul>{{ render_folder(node.children, current) }}</ul>
+  {% endif %}
+</li>
+{% endfor %}
+{% endmacro %}

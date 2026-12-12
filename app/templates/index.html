@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Willkommen, {{ g.user.name }}</h1>
+</div>
+<div class="cards">
+  <a class="card" href="{{ url_for('courses.index') }}">
+    <h2>📚 Kurse &amp; Pläne</h2>
+    <p>Ordner, Kurse, Gesamtpläne und Trainingspläne verwalten.</p>
+  </a>
+  <a class="card" href="{{ url_for('exercises.index') }}">
+    <h2>🏋️ Übungskatalog</h2>
+    <p>Übungen mit Inhalt, Ort, Medien/Hilfsmitteln und Bemerkungen pflegen.</p>
+  </a>
+  {% if g.user.role == 'admin' %}
+  <a class="card" href="{{ url_for('users.index') }}">
+    <h2>👥 Benutzer</h2>
+    <p>Lokale Benutzer und Rollen verwalten.</p>
+  </a>
+  {% endif %}
+</div>
+{% endblock %}

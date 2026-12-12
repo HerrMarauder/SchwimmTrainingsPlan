@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Ordner – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>{{ 'Ordner bearbeiten' if folder else 'Neuer Ordner' }}</h1>
+{% if crumbs %}
+<p class="breadcrumbs">
+  <a href="{{ url_for('courses.index') }}">Alle</a>
+  {% for c in crumbs %} › <a href="{{ url_for('courses.index', folder=c.id) }}">{{ c.name }}</a>{% endfor %}
+</p>
+{% endif %}
+<form method="post" class="stack-form">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <label>Name
+    <input name="name" value="{{ folder.name if folder else '' }}" required>
+  </label>
+  <label>Übergeordneter Ordner
+    <select name="parent_id">
+      <option value="">— kein übergeordneter Ordner —</option>
+      {% for f in folders %}
+      <option value="{{ f.id }}" {{ 'selected' if (folder and folder.parent_id == f.id) or (not folder and parent_id and parent_id|int == f.id) }}>
+        {{ f.name }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <div>
+    <button class="btn btn-primary" type="submit">Speichern</button>
+    <a class="btn" href="{{ url_for('courses.index') }}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

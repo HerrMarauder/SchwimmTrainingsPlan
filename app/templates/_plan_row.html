@@ -1,0 +1,17 @@
+{% set i = ns.count if ns is defined and ns.count else 1 %}
+<div class="row-grid plan-row">
+  <input type="number" name="item_duration_{{ i }}" min="0" placeholder="Min" title="Dauer in Minuten"
+         value="{{ item.duration_minutes if item is defined and item else '' }}">
+  <input name="item_title_{{ i }}" placeholder="Bezeichnung / Thema" value="{{ item.title if item is defined and item else '' }}">
+  <textarea name="item_content_{{ i }}" rows="2" placeholder="Inhalte / Übung">{{ item.content if item is defined and item else '' }}</textarea>
+  <input name="item_location_{{ i }}" placeholder="Ort" value="{{ item.location if item is defined and item else '' }}">
+  <input name="item_media_{{ i }}" placeholder="Medien / Hilfsmittel" value="{{ item.media if item is defined and item else '' }}">
+  <input name="item_remarks_{{ i }}" placeholder="Bemerkungen" value="{{ item.remarks if item is defined and item else '' }}">
+  <select name="item_exercise_{{ i }}" title="Verknüpfte Übung aus dem Katalog">
+    <option value="">— keine —</option>
+    {% for ex in exercises %}
+    <option value="{{ ex.id }}" {{ 'selected' if item is defined and item and item.exercise_id == ex.id }}>{{ ex.title }}</option>
+    {% endfor %}
+  </select>
+  <button type="button" class="btn btn-small btn-danger" data-remove-row title="Zeile entfernen">✕</button>
+</div>

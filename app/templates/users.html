@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Benutzer – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>Benutzerverwaltung</h1>
+
+<section>
+  <h2>Benutzer anlegen (lokal)</h2>
+  <form method="post" action="{{ url_for('users.create') }}" class="row-grid-5">
+    <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+    <input name="username" placeholder="Benutzername" required>
+    <input name="name" placeholder="Name">
+    <input name="email" placeholder="E-Mail">
+    <select name="role">
+      <option value="viewer">Betrachter</option>
+      <option value="trainer">Trainer</option>
+      <option value="admin">Admin</option>
+    </select>
+    <input type="password" name="password" placeholder="Passwort (mind. 8 Zeichen)" required minlength="8">
+    <button class="btn btn-primary" type="submit">Anlegen</button>
+  </form>
+</section>
+
+<section>
+  <h2>Bestehende Benutzer</h2>
+  <table class="data-table">
+    <thead><tr><th>Benutzername</th><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Quelle</th><th>Aktiv</th><th>Passwort neu setzen</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <form method="post" action="{{ url_for('users.update', user_id=u.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+        <td><strong>{{ u.username }}</strong></td>
+        <td><input name="name" value="{{ u.name }}"></td>
+        <td><input name="email" value="{{ u.email }}"></td>
+        <td>
+          <select name="role" {{ 'disabled' if u.id == g.user.id }}>
+            {% for r in roles %}
+            <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ {'admin':'Admin','trainer':'Trainer','viewer':'Betrachter'}[r] }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td>{{ 'OIDC' if u.auth_source == 'oidc' else 'Lokal' }}</td>
+        <td><input type="checkbox" name="active" {{ 'checked' if u.active }} {{ 'disabled' if u.id == g.user.id }}></td>
+        <td><input type="password" name="password" placeholder="(leer = unverändert)"></td>
+        <td class="actions">
+          <button class="btn btn-small" type="submit">Speichern</button>
+        </td>
+        </form>
+      </tr>
+      {% if u.id != g.user.id %}
+      <tr>
+        <td colspan="8">
+          <form method="post" action="{{ url_for('users.delete', user_id=u.id) }}" class="inline"
+                onsubmit="return confirm('Benutzer {{ u.username }} wirklich löschen?')">
+            <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+            <button class="btn btn-small btn-danger" type="submit">Benutzer löschen</button>
+          </form>
+        </td>
+      </tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

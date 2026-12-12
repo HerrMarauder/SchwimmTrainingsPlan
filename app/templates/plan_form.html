@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }} – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }}</h1>
+{% if course and course.title %}<p class="muted">Kurs: {{ course.title }}</p>{% endif %}
+<form method="post" class="stack-form">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <div class="row-grid-3">
+    <label>Titel
+      <input name="title" value="{{ plan.title if plan else '' }}" required>
+    </label>
+    <label>Thema
+      <input name="theme" value="{{ plan.theme if plan else '' }}" placeholder="z. B. Brustschwimmen &amp; Tauchen">
+    </label>
+    <label>Datum
+      <input type="date" name="plan_date" value="{{ plan.plan_date if plan else '' }}">
+    </label>
+  </div>
+
+  <fieldset>
+    <legend>Übungen / Inhalte</legend>
+    <div id="dynamic-rows" class="plan-items">
+      {% set ns = namespace(count=0) %}
+      {% for item in items %}
+      <div class="row-group">
+        {% set ns.count = ns.count + 1 %}
+        {% include '_plan_row.html' %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="row-actions">
+      <button type="button" class="btn" data-add-row>+ Übung hinzufügen</button>
+      {% if exercises %}
+      <label class="inline-label">Aus Katalog übernehmen:
+        <select data-exercise-select>
+          <option value="">— Übung wählen —</option>
+          {% for ex in exercises %}
+          <option value="{{ ex.id }}" data-title="{{ ex.title }}">{{ ex.title }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" class="btn" data-insert-from-exercise>Einfügen</button>
+      </label>
+      {% endif %}
+    </div>
+  </fieldset>
+
+  <label>Tags (durch Komma getrennt)
+    <input name="tags" value="{{ tags }}" placeholder="Brustschwimmen, Anfänger">
+  </label>
+
+  <div>
+    <button class="btn btn-primary" type="submit">Speichern</button>
+    <a class="btn" href="{{ url_for('courses.detail', course_id=course.id) if course and course.id else url_for('courses.index') }}">Abbrechen</a>
+  </div>
+</form>
+
+<template id="plan-row-template"><div class="row-group">{% include '_plan_row.html' with context %}</div></template>
+{% endblock %}
