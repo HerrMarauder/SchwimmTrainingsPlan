@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anmelden – Schwimmplaner</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#2c5f8a">
+<meta name="theme-color" content="{{ theme_primary }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>{{ theme_css|safe }}</style>
 </head>
 <body class="login-page">
 <div class="login-card">

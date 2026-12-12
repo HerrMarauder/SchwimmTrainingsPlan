@@ -18,6 +18,9 @@ bereits aufgerufene Pläne).
   (SameSite=Lax, Secure hinter HTTPS), Idle-Timeout + absolute Lifetime,
   CSRF-Schutz bei allen schreibenden Aktionen, Passwörter als PBKDF2-Hashes
 - **Rollen**: Admin / Trainer / Betrachter
+- **Farbschemata**: 7 Themes (inkl. dunklem Nachtmodus). Admin setzt unter
+  `/einstellungen/darstellung` den Standard, jeder Nutzer wählt unter
+  `/profil/darstellung` sein eigenes Schema (oder "Standard folgen").
 
 ## Schnellstart
 

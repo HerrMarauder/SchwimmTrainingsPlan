@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Schwimmplaner{% endblock %}</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#2c5f8a">
+<meta name="theme-color" content="{{ theme_primary }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>{{ theme_css|safe }}</style>
 </head>
 <body>
 <header class="topbar">
@@ -15,6 +16,7 @@
   <nav>
     <a href="{{ url_for('courses.index') }}">Kurse &amp; Pläne</a>
     <a href="{{ url_for('exercises.index') }}">Übungskatalog</a>
+    <a href="{{ url_for('appearance.profile') }}">Darstellung</a>
     {% if g.user.role == 'admin' %}<a href="{{ url_for('users.index') }}">Benutzer</a>{% endif %}
   </nav>
   <div class="userbox">

@@ -36,10 +36,17 @@ def init_db(app):
     conn.row_factory = sqlite3.Row
     try:
         conn.executescript(script)
+        _ensure_column(conn, "users", "color_scheme", "TEXT NOT NULL DEFAULT ''")
         _migrate_units_to_plans(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _ensure_column(conn, table: str, column: str, definition: str):
+    cols = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def _migrate_units_to_plans(conn):

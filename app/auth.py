@@ -108,6 +108,7 @@ def load_session() -> None:
         "email": row["email"],
         "role": row["role"],
         "auth_source": row["auth_source"],
+        "color_scheme": row["color_scheme"] or "",
     }
     g.session_token = raw
     g.csrf_token = row["csrf_token"]

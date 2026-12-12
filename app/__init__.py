@@ -28,6 +28,7 @@ def create_app() -> Flask:
     init_db(app)
     _bootstrap_admin(app)
 
+    from .routes.appearance import bp as appearance_bp
     from .routes.auth import bp as auth_bp
     from .routes.courses import bp as courses_bp
     from .routes.exercises import bp as exercises_bp
@@ -38,6 +39,7 @@ def create_app() -> Flask:
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(appearance_bp)
     app.register_blueprint(folders_bp)
     app.register_blueprint(courses_bp)
     app.register_blueprint(plans_bp)
@@ -50,7 +52,33 @@ def create_app() -> Flask:
     app.before_request(_before_request)
     app.after_request(_after_request)
 
+    @app.context_processor
+    def inject_theme():
+        from .themes import build_css, get_scheme
+
+        if request.endpoint in ("static", "pwa_manifest", "service_worker", "offline"):
+            return {}
+        db = get_db()
+        default_key = get_default_scheme_key(db)
+        own = (g.get("user") or {}).get("color_scheme", "")
+        scheme = get_scheme(own or default_key)
+        return {
+            "theme_css": build_css(scheme),
+            "theme_primary": scheme["primary"],
+        }
+
     return app
+
+
+def get_default_scheme_key(db):
+    from .themes import DEFAULT_THEME, THEMES
+
+    row = db.execute(
+        "SELECT value FROM settings WHERE key = 'default_scheme'"
+    ).fetchone()
+    if row is None or row["value"] not in THEMES:
+        return DEFAULT_THEME
+    return row["value"]
 
 
 def _bootstrap_admin(app):
