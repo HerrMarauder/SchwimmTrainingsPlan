@@ -5,7 +5,7 @@ from ..db import get_db
 
 bp = Blueprint("users", __name__, url_prefix="/users")
 
-ROLES = ("admin", "trainer", "viewer")
+ROLES = ("admin", "kursadmin", "trainer", "viewer")
 
 
 @bp.route("/")

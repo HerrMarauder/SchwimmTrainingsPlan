@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL DEFAULT '',
     email TEXT NOT NULL DEFAULT '',
     password_hash TEXT,
-    role TEXT NOT NULL DEFAULT 'viewer' CHECK (role IN ('admin', 'trainer', 'viewer')),
+    role TEXT NOT NULL DEFAULT 'viewer' CHECK (role IN ('admin', 'kursadmin', 'trainer', 'viewer')),
     auth_source TEXT NOT NULL DEFAULT 'local' CHECK (auth_source IN ('local', 'oidc')),
     oidc_sub TEXT UNIQUE,
     color_scheme TEXT NOT NULL DEFAULT '',
@@ -42,9 +42,20 @@ CREATE TABLE IF NOT EXISTS courses (
     folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
     weekday TEXT NOT NULL DEFAULT '',
     created_by INTEGER REFERENCES users(id),
+    owner_id INTEGER REFERENCES users(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS course_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    permission TEXT NOT NULL DEFAULT 'view' CHECK (permission IN ('view', 'edit')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_course_shares_course ON course_shares(course_id);
+CREATE INDEX IF NOT EXISTS idx_course_shares_user ON course_shares(user_id);
 
 CREATE TABLE IF NOT EXISTS course_units (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

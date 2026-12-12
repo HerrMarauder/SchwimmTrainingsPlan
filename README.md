@@ -17,7 +17,14 @@ bereits aufgerufene Pläne).
 - **Sichere Sessions**: Serverseitige Sessions in SQLite, HttpOnly-Cookie
   (SameSite=Lax, Secure hinter HTTPS), Idle-Timeout + absolute Lifetime,
   CSRF-Schutz bei allen schreibenden Aktionen, Passwörter als PBKDF2-Hashes
-- **Rollen**: Admin / Trainer / Betrachter
+- **Rollen**: Admin / Kursadmin / Trainer / Betrachter
+- **Benutzerbezogene Kurse**: Jeder Benutzer kann eigene Kurse und Trainingspläne
+  erstellen. Kurse lassen sich für einzelne Benutzer freigeben
+  (Betrachter/Export oder Bearbeiter) oder für alle Benutzer auf einmal
+  (Buttons "Allen Betrachter/Export geben" / "Allen Bearbeiterstatus geben").
+  Admins und Kursadmins haben Zugriff auf alle Kurse; Kursadmins können alle
+  Kurse bearbeiten, haben aber keinen Zugriff auf App-Daten (Benutzer,
+  Einstellungen, Adminbereich).
 - **Farbschemata**: 7 Themes (inkl. dunklem Nachtmodus). Admin setzt im
   **Adminbereich** (`/admin`) unter Darstellung den Standard und kann dort
   **eigene Farbschemata** mit eigenen Farben erstellen, bearbeiten und löschen;

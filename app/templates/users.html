@@ -13,6 +13,7 @@
     <select name="role">
       <option value="viewer">Betrachter</option>
       <option value="trainer">Trainer</option>
+      <option value="kursadmin">Kursadmin</option>
       <option value="admin">Admin</option>
     </select>
     <input type="password" name="password" placeholder="Passwort (mind. 8 Zeichen)" required minlength="8">
@@ -35,7 +36,7 @@
         <td>
           <select name="role" {{ 'disabled' if u.id == g.user.id }}>
             {% for r in roles %}
-            <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ {'admin':'Admin','trainer':'Trainer','viewer':'Betrachter'}[r] }}</option>
+            <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ {'admin':'Admin','kursadmin':'Kursadmin','trainer':'Trainer','viewer':'Betrachter'}[r] }}</option>
             {% endfor %}
           </select>
         </td>

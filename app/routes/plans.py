@@ -1,21 +1,29 @@
 from flask import Blueprint, Response, g, redirect, render_template, request, url_for
 
-from ..auth import login_required, role_required
+from ..auth import login_required
 from ..db import get_db
 from ..exports.pdf import render_course_pdf, render_plan_pdf
 from ..exports.xlsx import render_course_xlsx, render_plan_xlsx
 from ..helpers import set_plan_tags, tags_for_plan
+from ..permissions import (
+    PERM_EDIT,
+    PERM_OWNER,
+    PERM_VIEW,
+    course_permission,
+    load_course,
+    load_plan,
+)
 
 bp = Blueprint("plans", __name__)
 
 
 @bp.route("/courses/<int:course_id>/plans/new", methods=["GET", "POST"])
-@role_required("trainer")
+@login_required
 def create(course_id: int):
     db = get_db()
-    course = db.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
-    if course is None:
-        return "Kurs nicht gefunden.", 404
+    course, error = load_course(db, course_id, PERM_EDIT)
+    if error:
+        return error
     if request.method == "POST":
         return _save_plan(db, course_id, None)
     exercises = db.execute(
@@ -30,13 +38,9 @@ def create(course_id: int):
 @login_required
 def detail(plan_id: int):
     db = get_db()
-    plan = db.execute(
-        "SELECT p.*, c.title AS course_title, c.id AS course_id FROM training_plans p"
-        " JOIN courses c ON c.id = p.course_id WHERE p.id = ?",
-        (plan_id,),
-    ).fetchone()
-    if plan is None:
-        return "Plan nicht gefunden.", 404
+    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    if error:
+        return error
     items = db.execute(
         "SELECT i.*, e.title AS exercise_title FROM plan_items i"
         " LEFT JOIN exercises e ON e.id = i.exercise_id"
@@ -44,18 +48,23 @@ def detail(plan_id: int):
         (plan_id,),
     ).fetchall()
     total = sum(i["duration_minutes"] for i in items)
+    course = db.execute(
+        "SELECT id, owner_id FROM courses WHERE id = ?", (plan["course_id"],)
+    ).fetchone()
+    can_edit = course_permission(db, course) in (PERM_EDIT, PERM_OWNER)
     return render_template(
-        "plan_detail.html", plan=plan, items=items, total=total, plan_number=_plan_number(db, plan)
+        "plan_detail.html", plan=plan, items=items, total=total,
+        plan_number=_plan_number(db, plan), can_edit=can_edit,
     )
 
 
 @bp.route("/plans/<int:plan_id>/edit", methods=["GET", "POST"])
-@role_required("trainer")
+@login_required
 def edit(plan_id: int):
     db = get_db()
-    plan = db.execute("SELECT * FROM training_plans WHERE id = ?", (plan_id,)).fetchone()
-    if plan is None:
-        return "Plan nicht gefunden.", 404
+    plan, error = load_plan(db, plan_id, PERM_EDIT)
+    if error:
+        return error
     if request.method == "POST":
         return _save_plan(db, plan["course_id"], plan_id)
     items = db.execute(
@@ -134,15 +143,15 @@ def _save_plan(db, course_id, plan_id):
 
 
 @bp.route("/plans/<int:plan_id>/delete", methods=["POST"])
-@role_required("trainer")
+@login_required
 def delete(plan_id: int):
     db = get_db()
-    row = db.execute("SELECT course_id FROM training_plans WHERE id = ?", (plan_id,)).fetchone()
+    plan, error = load_plan(db, plan_id, PERM_EDIT)
+    if error:
+        return error
     db.execute("DELETE FROM training_plans WHERE id = ?", (plan_id,))
     db.commit()
-    if row:
-        return redirect(url_for("courses.detail", course_id=row["course_id"]))
-    return redirect(url_for("courses.index"))
+    return redirect(url_for("courses.detail", course_id=plan["course_id"]))
 
 
 def _plan_number(db, plan) -> int:
@@ -177,13 +186,9 @@ def _plans_with_items(db, course_id: int):
 @login_required
 def export_pdf(plan_id: int):
     db = get_db()
-    plan = db.execute(
-        "SELECT p.*, c.title AS course_title FROM training_plans p"
-        " JOIN courses c ON c.id = p.course_id WHERE p.id = ?",
-        (plan_id,),
-    ).fetchone()
-    if plan is None:
-        return "Plan nicht gefunden.", 404
+    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    if error:
+        return error
     items = db.execute(
         "SELECT i.*, e.title AS exercise_title FROM plan_items i"
         " LEFT JOIN exercises e ON e.id = i.exercise_id"
@@ -203,13 +208,9 @@ def export_pdf(plan_id: int):
 @login_required
 def export_xlsx(plan_id: int):
     db = get_db()
-    plan = db.execute(
-        "SELECT p.*, c.title AS course_title FROM training_plans p"
-        " JOIN courses c ON c.id = p.course_id WHERE p.id = ?",
-        (plan_id,),
-    ).fetchone()
-    if plan is None:
-        return "Plan nicht gefunden.", 404
+    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    if error:
+        return error
     items = db.execute(
         "SELECT i.*, e.title AS exercise_title FROM plan_items i"
         " LEFT JOIN exercises e ON e.id = i.exercise_id"
@@ -235,9 +236,9 @@ def _filename(title: str, ext: str) -> str:
 @login_required
 def export_course_pdf(course_id: int):
     db = get_db()
-    course = db.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
-    if course is None:
-        return "Kurs nicht gefunden.", 404
+    course, error = load_course(db, course_id, PERM_VIEW)
+    if error:
+        return error
     plans_with_items = _plans_with_items(db, course_id)
     pdf = render_course_pdf(course, plans_with_items)
     safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
@@ -253,9 +254,9 @@ def export_course_pdf(course_id: int):
 @login_required
 def export_course_xlsx(course_id: int):
     db = get_db()
-    course = db.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
-    if course is None:
-        return "Kurs nicht gefunden.", 404
+    course, error = load_course(db, course_id, PERM_VIEW)
+    if error:
+        return error
     plans_with_items = _plans_with_items(db, course_id)
     data = render_course_xlsx(course, plans_with_items)
     safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()

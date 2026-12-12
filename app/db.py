@@ -37,6 +37,9 @@ def init_db(app):
     try:
         conn.executescript(script)
         _ensure_column(conn, "users", "color_scheme", "TEXT NOT NULL DEFAULT ''")
+        _migrate_users_role(conn)
+        _ensure_column(conn, "courses", "owner_id", "INTEGER REFERENCES users(id)")
+        _backfill_course_owner(conn)
         _migrate_units_to_plans(conn)
         conn.commit()
     finally:
@@ -47,6 +50,53 @@ def _ensure_column(conn, table: str, column: str, definition: str):
     cols = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
     if column not in cols:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def _migrate_users_role(conn):
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'"
+    ).fetchone()
+    if row is None or "kursadmin" in (row["sql"] or ""):
+        return
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute(
+        "CREATE TABLE users_new ("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " username TEXT NOT NULL UNIQUE,"
+        " name TEXT NOT NULL DEFAULT '',"
+        " email TEXT NOT NULL DEFAULT '',"
+        " password_hash TEXT,"
+        " role TEXT NOT NULL DEFAULT 'viewer' CHECK (role IN"
+        " ('admin', 'kursadmin', 'trainer', 'viewer')),"
+        " auth_source TEXT NOT NULL DEFAULT 'local' CHECK (auth_source IN ('local', 'oidc')),"
+        " oidc_sub TEXT UNIQUE,"
+        " color_scheme TEXT NOT NULL DEFAULT '',"
+        " active INTEGER NOT NULL DEFAULT 1,"
+        " created_at TEXT NOT NULL DEFAULT (datetime('now')),"
+        " updated_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    )
+    conn.execute(
+        "INSERT INTO users_new SELECT id, username, name, email, password_hash,"
+        " role, auth_source, oidc_sub, color_scheme, active, created_at, updated_at"
+        " FROM users"
+    )
+    conn.execute("DROP TABLE users")
+    conn.execute("ALTER TABLE users_new RENAME TO users")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = ON")
+
+
+def _backfill_course_owner(conn):
+    conn.execute(
+        "UPDATE courses SET owner_id = created_by"
+        " WHERE owner_id IS NULL AND created_by IS NOT NULL"
+        " AND EXISTS (SELECT 1 FROM users WHERE id = courses.created_by)"
+    )
+    conn.execute(
+        "UPDATE courses SET owner_id = (SELECT MIN(id) FROM users WHERE role = 'admin')"
+        " WHERE owner_id IS NULL"
+        " AND EXISTS (SELECT 1 FROM users WHERE role = 'admin')"
+    )
 
 
 def _migrate_units_to_plans(conn):

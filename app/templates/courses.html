@@ -3,12 +3,10 @@
 {% block content %}
 <div class="page-head">
   <h1>Kurse &amp; Trainingspläne</h1>
-  {% if g.user.role != 'viewer' %}
   <div>
     <a class="btn btn-primary" href="{{ url_for('courses.create', folder=current_folder or '') }}">+ Neuer Kurs</a>
-    <a class="btn" href="{{ url_for('folders.create', parent=current_folder or '') }}">+ Neuer Ordner</a>
+    {% if g.user.role != 'viewer' %}<a class="btn" href="{{ url_for('folders.create', parent=current_folder or '') }}">+ Neuer Ordner</a>{% endif %}
   </div>
-  {% endif %}
 </div>
 
 <div class="layout-2col">
@@ -42,12 +40,17 @@
       {% for course in courses %}
         <tr>
           <td><a href="{{ url_for('courses.detail', course_id=course.id) }}"><strong>{{ course.title }}</strong></a>
-              {% if course.weekday %}<span class="muted">{{ course.weekday }}</span>{% endif %}</td>
+              {% if course.weekday %}<span class="muted">{{ course.weekday }}</span>{% endif %}
+              {% if course.owner_name %}
+              <div class="muted">
+                {% if visible[course.id] == 'owner' %}Besitzer: {{ course.owner_name }}{% else %}von {{ course.owner_name }}{% endif %}
+              </div>
+              {% endif %}</td>
           <td>{{ course.folder_name or '—' }}</td>
           <td>{{ course.plan_count }}</td>
           <td>{{ course.total_minutes }} Min.</td>
           <td class="actions">
-            {% if g.user.role != 'viewer' %}
+            {% if visible[course.id] in ('edit', 'owner') %}
             <a class="btn btn-small" href="{{ url_for('courses.edit', course_id=course.id) }}">Bearbeiten</a>
             {% endif %}
           </td>

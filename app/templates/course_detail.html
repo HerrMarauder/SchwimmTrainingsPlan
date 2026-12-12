@@ -8,20 +8,23 @@
 </p>
 <div class="page-head">
   <h1>{{ course.title }}</h1>
-  {% if g.user.role != 'viewer' %}
+  {% if can_edit %}
   <div>
     <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan (Lerneinheit)</a>
     <a class="btn" href="{{ url_for('plans.export_course_pdf', course_id=course.id) }}">Alle als PDF</a>
     <a class="btn" href="{{ url_for('plans.export_course_xlsx', course_id=course.id) }}">Alle als XLSX</a>
-    <a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>
+    {% if perm == 'owner' %}<a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>{% endif %}
+    {% if can_manage %}
     <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}" class="inline"
           onsubmit="return confirm('Kurs inkl. aller Trainingspläne wirklich löschen?')">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
       <button class="btn btn-danger" type="submit">Löschen</button>
     </form>
+    {% endif %}
   </div>
   {% endif %}
 </div>
+{% if course.owner_name %}<p class="muted">Besitzer: {{ course.owner_name }}{% if perm == 'view' %} · Freigabe für dich: Betrachter/Export{% endif %}</p>{% endif %}
 {% if course.description %}<p>{{ course.description }}</p>{% endif %}
 {% if course.weekday %}<p class="muted">{{ course.weekday }}</p>{% endif %}
 
@@ -41,7 +44,7 @@
         <td class="actions">
           <a class="btn btn-small" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF</a>
           <a class="btn btn-small" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX</a>
-          {% if g.user.role != 'viewer' %}
+          {% if can_edit %}
           <a class="btn btn-small" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
           <form class="inline" method="post" action="{{ url_for('plans.delete', plan_id=plan.id) }}"
                 onsubmit="return confirm('Trainingsplan wirklich löschen?')">
@@ -60,4 +63,73 @@
   <p class="muted">Summe: {{ plans | sum(attribute='item_minutes') }} Minuten in {{ plans | length }} Lerneinheiten</p>
   {% endif %}
 </section>
+
+{% if can_manage %}
+<section>
+  <h2>Freigaben</h2>
+  <p class="muted">Andere Benutzer können eigene Kurse sehen/bearbeiten, wenn sie hier freigegeben sind. Admins und Kursadmins haben ohnehin Zugriff auf alle Kurse.</p>
+  {% if shares %}
+  <table class="data-table">
+    <thead><tr><th>Benutzer</th><th>Berechtigung</th><th></th></tr></thead>
+    <tbody>
+    {% for s in shares %}
+      <tr>
+        <td>{% if s.user_id %}{{ s.username }}{% else %}<strong>Alle Benutzer</strong>{% endif %}</td>
+        <td>{{ 'Bearbeiter' if s.permission == 'edit' else 'Betrachter/Export' }}</td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+            {% if s.user_id %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="share_id" value="{{ s.id }}">
+            {% else %}
+            <input type="hidden" name="action" value="remove_global">
+            {% endif %}
+            <button class="btn btn-small btn-danger" type="submit">Entfernen</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Noch keine Freigaben.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="row-grid-3" style="margin-top: 0.8rem">
+    <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+    <input type="hidden" name="action" value="add_user">
+    <label class="inline-label">Benutzer
+      <select name="user_id" required>
+        {% for u in users %}
+        <option value="{{ u.id }}">{{ u.username }} ({{ {'admin':'Admin','kursadmin':'Kursadmin','trainer':'Trainer','viewer':'Betrachter'}[u.role] }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="inline-label">Berechtigung
+      <select name="permission">
+        <option value="view">Betrachter/Export</option>
+        <option value="edit">Bearbeiter</option>
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit">Freigeben</button>
+  </form>
+
+  <div class="row-actions" style="margin-top: 0.6rem">
+    <span class="muted">Für alle Benutzer:</span>
+    <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <input type="hidden" name="action" value="set_global">
+      <input type="hidden" name="permission" value="view">
+      <button class="btn btn-small" type="submit">Allen Betrachter/Export geben</button>
+    </form>
+    <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <input type="hidden" name="action" value="set_global">
+      <input type="hidden" name="permission" value="edit">
+      <button class="btn btn-small" type="submit">Allen Bearbeiterstatus geben</button>
+    </form>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

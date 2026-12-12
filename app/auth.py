@@ -143,7 +143,7 @@ def login_required(view):
     return wrapped
 
 
-ROLE_LEVEL = {"viewer": 0, "trainer": 1, "admin": 2}
+ROLE_LEVEL = {"viewer": 0, "trainer": 1, "kursadmin": 1, "admin": 2}
 
 
 def role_required(minimum_role: str):
