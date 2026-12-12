@@ -61,7 +61,7 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
 
     header_line = Table(
         [[
-            p(f"Zeit: {total} Min", head),
+            p(f"Zeit: {total} min", head),
             p(f"Thema: {theme}", head),
             p(f"Übungseinheit: Nr. {plan_number}", head),
         ]],
@@ -97,7 +97,7 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
             content_lines.append(_esc(item["content"]))
         data.append(
             [
-                p(f"{item['duration_minutes']}"),
+                p(f"{item['duration_minutes']} min"),
                 p("<br/>".join(content_lines)),
                 p(item["location"]),
                 p(item["media"]),
@@ -181,7 +181,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
             [
                 p(str(number)),
                 p(theme),
-                p(f"{sum(i['duration_minutes'] for i in items)} Min."),
+                p(f"{sum(i['duration_minutes'] for i in items)} min"),
             ]
         )
     gesamt_table = Table(gesamt, colWidths=[25 * mm, 190 * mm, 30 * mm], repeatRows=1)
@@ -209,7 +209,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
         story.append(PageBreak())
         header_line = Table(
             [[
-                p(f"Zeit: {total} Min", body_bold),
+                p(f"Zeit: {total} min", body_bold),
                 p(f"Thema: {theme}", body_bold),
                 p(f"Übungseinheit: Nr. {number}", body_bold),
             ]],
@@ -244,7 +244,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
                 content_lines.append(_esc(item["content"]))
             data.append(
                 [
-                    p(f"{item['duration_minutes']}"),
+                    p(f"{item['duration_minutes']} min"),
                     p("<br/>".join(content_lines)),
                     p(item["location"]),
                     p(item["media"]),

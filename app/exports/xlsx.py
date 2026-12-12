@@ -92,6 +92,7 @@ def _write_plan_sheet(ws, plan, items, plan_number: int | None):
     ws["B2"].font = BOLD
     ws["B2"].alignment = CENTER
     ws["B2"].fill = GRAY
+    ws["B2"].number_format = '0 "min"'
     _merge(ws, "C2:J2", "Inhalte / Übung", NORM11, CENTER, fill=GRAY)
     for cell in ("K2", "L2", "M2"):
         ws[cell] = {"K2": "Ort", "L2": "Medien / Hilfsmittel", "M2": "Bemerkungen"}[cell]
@@ -106,6 +107,7 @@ def _write_plan_sheet(ws, plan, items, plan_number: int | None):
         ws[f"B{row}"] = item["duration_minutes"]
         ws[f"B{row}"].font = BOLD12
         ws[f"B{row}"].alignment = CENTER
+        ws[f"B{row}"].number_format = '0 "min"' 
         ws[f"K{row}"] = item["location"]
         ws[f"K{row}"].font = NORM12
         ws[f"K{row}"].alignment = CENTER
@@ -176,6 +178,7 @@ def render_course_xlsx(course, plans_with_items) -> bytes:
         ws[f"K{row}"] = sum(i["duration_minutes"] for i in items)
         ws[f"K{row}"].font = NORM12
         ws[f"K{row}"].alignment = CENTER
+        ws[f"K{row}"].number_format = '0 "min"' 
         _box_range(ws, f"B{row}:K{row}")
         ws.row_dimensions[row].height = 30.75
         row += 1
