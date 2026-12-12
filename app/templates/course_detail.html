@@ -11,6 +11,8 @@
   {% if g.user.role != 'viewer' %}
   <div>
     <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan (Lerneinheit)</a>
+    <a class="btn" href="{{ url_for('plans.export_course_pdf', course_id=course.id) }}">Alle als PDF</a>
+    <a class="btn" href="{{ url_for('plans.export_course_xlsx', course_id=course.id) }}">Alle als XLSX</a>
     <a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>
     <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}" class="inline"
           onsubmit="return confirm('Kurs inkl. aller Trainingspläne wirklich löschen?')">

@@ -2,8 +2,8 @@ from flask import Blueprint, Response, g, redirect, render_template, request, ur
 
 from ..auth import login_required, role_required
 from ..db import get_db
-from ..exports.pdf import render_plan_pdf
-from ..exports.xlsx import render_plan_xlsx
+from ..exports.pdf import render_course_pdf, render_plan_pdf
+from ..exports.xlsx import render_course_xlsx, render_plan_xlsx
 from ..helpers import set_plan_tags, tags_for_plan
 
 bp = Blueprint("plans", __name__)
@@ -156,6 +156,23 @@ def _plan_number(db, plan) -> int:
     return 1
 
 
+def _plans_with_items(db, course_id: int):
+    plans = db.execute(
+        "SELECT * FROM training_plans WHERE course_id = ? ORDER BY position, id",
+        (course_id,),
+    ).fetchall()
+    result = []
+    for number, plan in enumerate(plans, start=1):
+        items = db.execute(
+            "SELECT i.*, e.title AS exercise_title FROM plan_items i"
+            " LEFT JOIN exercises e ON e.id = i.exercise_id"
+            " WHERE i.plan_id = ? ORDER BY i.position, i.id",
+            (plan["id"],),
+        ).fetchall()
+        result.append((plan, items, number))
+    return result
+
+
 @bp.route("/plans/<int:plan_id>/export.pdf")
 @login_required
 def export_pdf(plan_id: int):
@@ -212,3 +229,39 @@ def _filename(title: str, ext: str) -> str:
     safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in title).strip()
     safe = safe.replace(" ", "_")[:60] or "plan"
     return f"{safe}.{ext}"
+
+
+@bp.route("/courses/<int:course_id>/export.pdf")
+@login_required
+def export_course_pdf(course_id: int):
+    db = get_db()
+    course = db.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if course is None:
+        return "Kurs nicht gefunden.", 404
+    plans_with_items = _plans_with_items(db, course_id)
+    pdf = render_course_pdf(course, plans_with_items)
+    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
+    safe = safe.replace(" ", "_")[:60] or "kurs"
+    return Response(
+        pdf,
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={safe}_gesamtplan.pdf"},
+    )
+
+
+@bp.route("/courses/<int:course_id>/export.xlsx")
+@login_required
+def export_course_xlsx(course_id: int):
+    db = get_db()
+    course = db.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if course is None:
+        return "Kurs nicht gefunden.", 404
+    plans_with_items = _plans_with_items(db, course_id)
+    data = render_course_xlsx(course, plans_with_items)
+    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
+    safe = safe.replace(" ", "_")[:60] or "kurs"
+    return Response(
+        data,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={safe}_gesamtplan.xlsx"},
+    )

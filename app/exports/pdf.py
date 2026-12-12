@@ -5,7 +5,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas as pdfcanvas
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
 class FooterCanvas(pdfcanvas.Canvas):
@@ -144,3 +144,143 @@ def _esc(text: str) -> str:
         .replace(">", "&gt;")
         .replace("\n", "<br/>")
     )
+
+
+def render_course_pdf(course, plans_with_items) -> bytes:
+    """plans_with_items: Liste von (plan, items, plan_number). Eine Seite je Übungseinheit."""
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=landscape(A4),
+        leftMargin=12 * mm,
+        rightMargin=12 * mm,
+        topMargin=12 * mm,
+        bottomMargin=16 * mm,
+        title=f"{course['title']} – Gesamtplan",
+        author="Schwimmplaner",
+    )
+    body = ParagraphStyle("body", fontName="Helvetica", fontSize=9, leading=12)
+    body_bold = ParagraphStyle("bodyb", parent=body, fontName="Helvetica-Bold")
+    title_style = ParagraphStyle(
+        "title", fontName="Helvetica-Bold", fontSize=14, leading=18, spaceAfter=2
+    )
+    muted = ParagraphStyle(
+        "muted", fontName="Helvetica", fontSize=8, leading=10,
+        textColor=colors.HexColor("#555555"), spaceBefore=1, spaceAfter=6,
+    )
+
+    def p(text, style=body):
+        return Paragraph(_esc(text), style)
+
+    story = [Paragraph(_esc(course["title"]), title_style), Spacer(1, 3 * mm)]
+
+    gesamt = [[p("Einheit", body_bold), p("Thema", body_bold), p("Zeitansatz", body_bold)]]
+    for plan, items, number in plans_with_items:
+        theme = plan["theme"] or plan["title"]
+        gesamt.append(
+            [
+                p(str(number)),
+                p(theme),
+                p(f"{sum(i['duration_minutes'] for i in items)} Min."),
+            ]
+        )
+    gesamt_table = Table(gesamt, colWidths=[25 * mm, 190 * mm, 30 * mm], repeatRows=1)
+    gesamt_table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+                ("BOX", (0, 0), (-1, -1), 1.0, colors.black),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    story.append(Paragraph("Gesamtplan", ParagraphStyle(
+        "h2", parent=body_bold, fontSize=12, spaceBefore=4, spaceAfter=4)))
+    story.append(gesamt_table)
+
+    for plan, items, number in plans_with_items:
+        total = sum(i["duration_minutes"] for i in items)
+        theme = plan["theme"] or plan["title"]
+        story.append(PageBreak())
+        header_line = Table(
+            [[
+                p(f"Zeit: {total} Min", body_bold),
+                p(f"Thema: {theme}", body_bold),
+                p(f"Übungseinheit: Nr. {number}", body_bold),
+            ]],
+            colWidths=[45 * mm, 130 * mm, 98 * mm],
+        )
+        header_line.setStyle(
+            TableStyle(
+                [
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                    ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                ]
+            )
+        )
+        data = [
+            [
+                p("Zeit", body),
+                p("Inhalte / Übung", body),
+                p("Ort", body),
+                p("Medien / Hilfsmittel", body),
+                p("Bemerkungen", body),
+            ]
+        ]
+        for item in items:
+            content_lines = []
+            ex_title = item["exercise_title"] or item["title"]
+            if ex_title:
+                content_lines.append(f"<b>{_esc(ex_title)}</b>")
+            if item["content"]:
+                content_lines.append(_esc(item["content"]))
+            data.append(
+                [
+                    p(f"{item['duration_minutes']}"),
+                    p("<br/>".join(content_lines)),
+                    p(item["location"]),
+                    p(item["media"]),
+                    p(item["remarks"]),
+                ]
+            )
+        table = Table(
+            data, colWidths=[22 * mm, 118 * mm, 38 * mm, 45 * mm, 50 * mm], repeatRows=1
+        )
+        table.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+                    ("BOX", (0, 0), (-1, -1), 1.0, colors.black),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ]
+            )
+        )
+        story.append(header_line)
+        sub_parts = []
+        if plan["title"] and plan["title"] != theme:
+            sub_parts.append(plan["title"])
+        if plan["plan_date"]:
+            sub_parts.append(plan["plan_date"])
+        if sub_parts:
+            story.append(Paragraph(_esc(" · ".join(sub_parts)), muted))
+        story.append(Spacer(1, 4 * mm))
+        story.append(table)
+
+    doc.build(
+        story,
+        canvasmaker=lambda *a, **kw: FooterCanvas(*a, footer_left=course["title"], **kw),
+    )
+    return buf.getvalue()
