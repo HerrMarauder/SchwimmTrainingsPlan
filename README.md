@@ -94,3 +94,12 @@ app/
   static/             CSS, JS, Service Worker (Offline), Manifest
 wsgi.py               Waitress-Start
 ```
+
+## Troubleshooting
+
+**`sqlite3.OperationalError: unable to open database file`**
+Das gemountete `/data`-Verzeichnis gehörte nicht dem Container-Benutzer. Seit dem
+Entrypoint-Fix werden die Rechte beim Start automatisch korrigiert – einfach
+`docker compose up -d --build` (Image neu bauen) und erneut starten. Bei
+Bind-Mounts (`./data:/data`) gilt dasselbe: der Entrypoint setzt den Besitzer
+auf UID 1000.
