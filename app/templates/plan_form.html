@@ -19,6 +19,16 @@
 
   <fieldset>
     <legend>Übungen / Inhalte</legend>
+    <div class="row-grid plan-row plan-header-row" aria-hidden="true">
+      <span>Min</span>
+      <span>Thema / Bezeichnung</span>
+      <span>Inhalte / Übung</span>
+      <span>Ort</span>
+      <span>Medien / Hilfsmittel</span>
+      <span>Bemerkungen</span>
+      <span>Übung (Katalog)</span>
+      <span></span>
+    </div>
     <div id="dynamic-rows" class="plan-items">
       {% set ns = namespace(count=0) %}
       {% for item in items %}

@@ -44,7 +44,9 @@ def detail(plan_id: int):
         (plan_id,),
     ).fetchall()
     total = sum(i["duration_minutes"] for i in items)
-    return render_template("plan_detail.html", plan=plan, items=items, total=total)
+    return render_template(
+        "plan_detail.html", plan=plan, items=items, total=total, plan_number=_plan_number(db, plan)
+    )
 
 
 @bp.route("/plans/<int:plan_id>/edit", methods=["GET", "POST"])
@@ -143,6 +145,17 @@ def delete(plan_id: int):
     return redirect(url_for("courses.index"))
 
 
+def _plan_number(db, plan) -> int:
+    rows = db.execute(
+        "SELECT id FROM training_plans WHERE course_id = ? ORDER BY position, id",
+        (plan["course_id"],),
+    ).fetchall()
+    for idx, row in enumerate(rows, start=1):
+        if row["id"] == plan["id"]:
+            return idx
+    return 1
+
+
 @bp.route("/plans/<int:plan_id>/export.pdf")
 @login_required
 def export_pdf(plan_id: int):
@@ -160,7 +173,7 @@ def export_pdf(plan_id: int):
         " WHERE i.plan_id = ? ORDER BY i.position, i.id",
         (plan_id,),
     ).fetchall()
-    pdf = render_plan_pdf(plan, items)
+    pdf = render_plan_pdf(plan, items, _plan_number(db, plan))
     filename = _filename(plan["title"], "pdf")
     return Response(
         pdf,
@@ -186,7 +199,7 @@ def export_xlsx(plan_id: int):
         " WHERE i.plan_id = ? ORDER BY i.position, i.id",
         (plan_id,),
     ).fetchall()
-    data = render_plan_xlsx(plan, items)
+    data = render_plan_xlsx(plan, items, _plan_number(db, plan))
     filename = _filename(plan["title"], "xlsx")
     return Response(
         data,

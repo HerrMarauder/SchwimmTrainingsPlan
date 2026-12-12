@@ -10,10 +10,10 @@
   <h1>{{ course.title }}</h1>
   {% if g.user.role != 'viewer' %}
   <div>
-    <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan</a>
+    <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan (Lerneinheit)</a>
     <a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>
     <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}" class="inline"
-          onsubmit="return confirm('Kurs inkl. aller Pläne wirklich löschen?')">
+          onsubmit="return confirm('Kurs inkl. aller Trainingspläne wirklich löschen?')">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
       <button class="btn btn-danger" type="submit">Löschen</button>
     </form>
@@ -25,46 +25,37 @@
 
 <section>
   <h2>Gesamtplan – Lerneinheiten</h2>
+  <p class="muted">Jede Lerneinheit ist ein Trainingsplan: Thema und Zeitumfang ergeben sich aus dem Plan (bzw. dessen Übungseinträgen).</p>
   <table class="data-table">
-    <thead><tr><th>#</th><th>Thema</th><th>Zeitumfang</th><th>Notizen</th></tr></thead>
-    <tbody>
-    {% for unit in units %}
-      <tr>
-        <td>{{ loop.index }}</td>
-        <td>{{ unit.topic }}</td>
-        <td>{{ unit.duration_minutes }} Min.</td>
-        <td>{{ unit.notes }}</td>
-      </tr>
-    {% else %}
-      <tr><td colspan="4" class="muted">Noch keine Lerneinheiten angelegt.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% if units %}
-  <p class="muted">Summe: {{ units | map(attribute='duration_minutes') | sum }} Minuten</p>
-  {% endif %}
-</section>
-
-<section>
-  <h2>Trainingspläne</h2>
-  <table class="data-table">
-    <thead><tr><th>Titel</th><th>Datum</th><th>Dauer (aus Einträgen)</th><th></th></tr></thead>
+    <thead><tr><th>Nr.</th><th>Thema</th><th>Datum</th><th>Zeitumfang</th><th></th></tr></thead>
     <tbody>
     {% for plan in plans %}
       <tr>
-        <td><a href="{{ url_for('plans.detail', plan_id=plan.id) }}"><strong>{{ plan.title }}</strong></a></td>
+        <td>{{ loop.index }}</td>
+        <td><a href="{{ url_for('plans.detail', plan_id=plan.id) }}"><strong>{{ plan.theme or plan.title }}</strong></a>
+            {% if plan.theme and plan.title != plan.theme %}<div class="muted">{{ plan.title }}</div>{% endif %}</td>
         <td>{{ plan.plan_date or '—' }}</td>
-        <td>{{ plan.item_minutes }} Min.</td>
+        <td>{{ plan.item_minutes or plan.total_duration or 0 }} Min.</td>
         <td class="actions">
+          <a class="btn btn-small" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF</a>
+          <a class="btn btn-small" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX</a>
           {% if g.user.role != 'viewer' %}
           <a class="btn btn-small" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
+          <form class="inline" method="post" action="{{ url_for('plans.delete', plan_id=plan.id) }}"
+                onsubmit="return confirm('Trainingsplan wirklich löschen?')">
+            <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+            <button class="btn btn-small btn-danger" type="submit">Löschen</button>
+          </form>
           {% endif %}
         </td>
       </tr>
     {% else %}
-      <tr><td colspan="4" class="muted">Noch keine Trainingspläne.</td></tr>
+      <tr><td colspan="5" class="muted">Noch keine Trainingspläne / Lerneinheiten.</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  {% if plans %}
+  <p class="muted">Summe: {{ plans | sum(attribute='item_minutes') }} Minuten in {{ plans | length }} Lerneinheiten</p>
+  {% endif %}
 </section>
 {% endblock %}

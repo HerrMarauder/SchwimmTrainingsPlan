@@ -2,7 +2,8 @@
 {% block title %}{{ 'Kurs bearbeiten' if course else 'Neuer Kurs' }} – Schwimmplaner{% endblock %}
 {% block content %}
 <h1>{{ 'Kurs bearbeiten' if course else 'Neuer Kurs' }}</h1>
-<form method="post" class="stack-form" data-dynamic-rows="units">
+<p class="muted">Der Gesamtplan ergibt sich automatisch aus den Trainingsplänen des Kurses (je Plan eine Lerneinheit mit Thema und Zeitumfang).</p>
+<form method="post" class="stack-form">
   <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
   <label>Titel
     <input name="title" value="{{ course.title if course else '' }}" required>
@@ -21,24 +22,6 @@
   <label>Beschreibung
     <textarea name="description" rows="3">{{ course.description if course else '' }}</textarea>
   </label>
-
-  <fieldset>
-    <legend>Gesamtplan – Lerneinheiten (Thema &amp; Zeitumfang)</legend>
-    <div id="dynamic-rows">
-      {% set ns = namespace(count=0) %}
-      {% for unit in units %}
-      <div class="row-group">
-        {% set ns.count = ns.count + 1 %}
-        <div class="row-grid">
-          <input name="unit_topic_{{ ns.count }}" placeholder="Thema der Lerneinheit" value="{{ unit.topic }}" required>
-          <input type="number" name="unit_duration_{{ ns.count }}" value="{{ unit.duration_minutes }}" min="0" title="Dauer in Minuten"> 
-          <input name="unit_notes_{{ ns.count }}" placeholder="Notizen (optional)" value="{{ unit.notes }}">
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-    <button type="button" class="btn" data-add-row>+ Lerneinheit hinzufügen</button>
-  </fieldset>
 
   <div>
     <button class="btn btn-primary" type="submit">Speichern</button>

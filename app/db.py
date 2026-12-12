@@ -33,8 +33,29 @@ def init_db(app):
     with open(SCHEMA_PATH, "r", encoding="utf-8") as fh:
         script = fh.read()
     conn = sqlite3.connect(app.config["DATABASE"], timeout=15)
+    conn.row_factory = sqlite3.Row
     try:
         conn.executescript(script)
+        _migrate_units_to_plans(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _migrate_units_to_plans(conn):
+    rows = conn.execute(
+        "SELECT u.* FROM course_units u"
+        " WHERE NOT EXISTS (SELECT 1 FROM training_plans p WHERE p.course_id = u.course_id)"
+        " ORDER BY u.course_id, u.position, u.id"
+    ).fetchall()
+    for u in rows:
+        cur = conn.execute(
+            "INSERT INTO training_plans (title, theme, course_id, position)"
+            " VALUES (?, ?, ?, ?)",
+            (u["topic"], u["topic"], u["course_id"], u["position"]),
+        )
+        conn.execute(
+            "INSERT INTO plan_items (plan_id, position, duration_minutes, content)"
+            " VALUES (?, 0, ?, ?)",
+            (cur.lastrowid, u["duration_minutes"], u["notes"]),
+        )

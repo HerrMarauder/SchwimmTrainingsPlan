@@ -4,10 +4,37 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+from reportlab.pdfgen import canvas as pdfcanvas
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
-def render_plan_pdf(plan, items) -> bytes:
+class FooterCanvas(pdfcanvas.Canvas):
+    def __init__(self, *args, footer_left: str = "", **kwargs):
+        super().__init__(*args, **kwargs)
+        self._saved_page_states = []
+        self._footer_left = footer_left
+
+    def showPage(self):
+        self._saved_page_states.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        total = len(self._saved_page_states)
+        for state in self._saved_page_states:
+            self.__dict__.update(state)
+            self._draw_footer(total)
+            super().showPage()
+        super().save()
+
+    def _draw_footer(self, total: int):
+        self.setFont("Helvetica", 8)
+        self.setFillColor(colors.HexColor("#444444"))
+        width = self._pagesize[0]
+        self.drawString(12 * mm, 7 * mm, self._footer_left)
+        self.drawRightString(width - 12 * mm, 7 * mm, f"{self._pageNumber}/{total}")
+
+
+def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -15,34 +42,50 @@ def render_plan_pdf(plan, items) -> bytes:
         leftMargin=12 * mm,
         rightMargin=12 * mm,
         topMargin=12 * mm,
-        bottomMargin=12 * mm,
+        bottomMargin=16 * mm,
         title=plan["title"],
         author="Schwimmplaner",
     )
     total = sum(i["duration_minutes"] for i in items)
-    theme = plan["theme"] or ""
+    theme = plan["theme"] or plan["title"]
 
     body = ParagraphStyle("body", fontName="Helvetica", fontSize=9, leading=12)
-    body_bold = ParagraphStyle("bodyb", parent=body, fontName="Helvetica-Bold")
-    header = ParagraphStyle("hdr", parent=body, fontName="Helvetica-Bold", fontSize=10)
-    title_style = ParagraphStyle(
-        "title", fontName="Helvetica-Bold", fontSize=14, leading=18, spaceAfter=2
-    )
-    sub_style = ParagraphStyle(
-        "sub", fontName="Helvetica", fontSize=10, leading=13, spaceAfter=8, textColor=colors.HexColor("#444444")
+    head = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=10, leading=13)
+    muted = ParagraphStyle(
+        "muted", fontName="Helvetica", fontSize=8, leading=10,
+        textColor=colors.HexColor("#555555"), spaceBefore=1, spaceAfter=6,
     )
 
     def p(text, style=body):
         return Paragraph(_esc(text), style)
 
+    header_line = Table(
+        [[
+            p(f"Zeit: {total} Min", head),
+            p(f"Thema: {theme}", head),
+            p(f"Übungseinheit: Nr. {plan_number}", head),
+        ]],
+        colWidths=[45 * mm, 130 * mm, 98 * mm],
+    )
+    header_line.setStyle(
+        TableStyle(
+            [
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+            ]
+        )
+    )
+
     data = [
         [
-            p(f"Zeit<br/>{total} Min.", header),
-            p(f"Thema<br/>{theme}", header),
-            p("Inhalte / Übung", header),
-            p("Ort", header),
-            p("Medien / Hilfsmittel", header),
-            p("Bemerkungen", header),
+            p("Zeit", body),
+            p("Inhalte / Übung", body),
+            p("Ort", body),
+            p("Medien / Hilfsmittel", body),
+            p("Bemerkungen", body),
         ]
     ]
     for item in items:
@@ -54,8 +97,7 @@ def render_plan_pdf(plan, items) -> bytes:
             content_lines.append(_esc(item["content"]))
         data.append(
             [
-                p(f"{item['duration_minutes']} Min."),
-                p(item["title"] if item["title"] != ex_title else ""),
+                p(f"{item['duration_minutes']}"),
                 p("<br/>".join(content_lines)),
                 p(item["location"]),
                 p(item["media"]),
@@ -63,33 +105,34 @@ def render_plan_pdf(plan, items) -> bytes:
             ]
         )
 
-    col_widths = [28 * mm, 38 * mm, 88 * mm, 32 * mm, 34 * mm, 45 * mm]
+    col_widths = [22 * mm, 118 * mm, 38 * mm, 45 * mm, 50 * mm]
     table = Table(data, colWidths=col_widths, repeatRows=1)
     table.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2c5f8a")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("GRID", (0, 0), (-1, -1), 0.6, colors.HexColor("#9aa5b1")),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+                ("BOX", (0, 0), (-1, -1), 1.0, colors.black),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 5),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 5),
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#eef2f6")]),
             ]
         )
     )
 
-    sub_text = plan["course_title"]
+    sub_parts = []
+    if plan["title"] and plan["title"] != theme:
+        sub_parts.append(plan["title"])
     if plan["plan_date"]:
-        sub_text += f"  |  {plan['plan_date']}"
-    story = [
-        Paragraph(_esc(plan["title"]), title_style),
-        Paragraph(_esc(sub_text), sub_style),
-        table,
-    ]
-    doc.build(story)
+        sub_parts.append(plan["plan_date"])
+    story = [header_line]
+    if sub_parts:
+        story.append(Paragraph(_esc(" · ".join(sub_parts)), muted))
+    story.append(Spacer(1, 4 * mm))
+    story.append(table)
+    doc.build(story, canvasmaker=lambda *a, **kw: FooterCanvas(*a, footer_left=theme, **kw))
     return buf.getvalue()
 
 

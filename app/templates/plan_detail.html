@@ -17,8 +17,9 @@
   </div>
 </div>
 <p class="muted">
-  {% if plan.plan_date %}{{ plan.plan_date }} · {% endif %}Gesamtdauer: {{ total }} Minuten
+  Übungseinheit: Nr. {{ plan_number }} · Gesamtdauer: {{ total }} Minuten
   {% if plan.theme %} · Thema: {{ plan.theme }}{% endif %}
+  {% if plan.plan_date %} · {{ plan.plan_date }}{% endif %}
 </p>
 
 <table class="plan-table">

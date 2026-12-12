@@ -19,8 +19,8 @@ def index():
     query = (
         "SELECT c.*, f.name AS folder_name,"
         " (SELECT COUNT(*) FROM training_plans p WHERE p.course_id = c.id) AS plan_count,"
-        " (SELECT COALESCE(SUM(duration_minutes), 0) FROM course_units u"
-        "  WHERE u.course_id = c.id) AS total_minutes"
+        " (SELECT COALESCE(SUM(i.duration_minutes), 0) FROM training_plans p"
+        "  JOIN plan_items i ON i.plan_id = p.id WHERE p.course_id = c.id) AS total_minutes"
         " FROM courses c LEFT JOIN folders f ON f.id = c.folder_id"
     )
     params = []
@@ -53,7 +53,7 @@ def create():
         return _save_course(db, None)
     folder_id = request.args.get("folder")
     return render_template(
-        "course_form.html", course=None, units=[], folders=_folder_options(db), folder_id=folder_id
+        "course_form.html", course=None, folders=_folder_options(db), folder_id=folder_id
     )
 
 
@@ -66,14 +66,9 @@ def edit(course_id: int):
         return "Kurs nicht gefunden.", 404
     if request.method == "POST":
         return _save_course(db, course_id)
-    units = db.execute(
-        "SELECT * FROM course_units WHERE course_id = ? ORDER BY position, id",
-        (course_id,),
-    ).fetchall()
     return render_template(
         "course_form.html",
         course=course,
-        units=units,
         folders=_folder_options(db),
         folder_id=None,
     )
@@ -99,21 +94,6 @@ def _save_course(db, course_id):
             " updated_at = datetime('now') WHERE id = ?",
             (title, description, folder_id, weekday, course_id),
         )
-        db.execute("DELETE FROM course_units WHERE course_id = ?", (course_id,))
-    for i in range(1, 200):
-        topic = request.form.get(f"unit_topic_{i}", "").strip()
-        if not topic:
-            continue
-        try:
-            duration = int(request.form.get(f"unit_duration_{i}", "45") or 45)
-        except ValueError:
-            duration = 45
-        notes = request.form.get(f"unit_notes_{i}", "").strip()
-        db.execute(
-            "INSERT INTO course_units (course_id, position, topic, duration_minutes, notes)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (course_id, i, topic, duration, notes),
-        )
     db.commit()
     return redirect(url_for("courses.detail", course_id=course_id))
 
@@ -129,10 +109,6 @@ def detail(course_id: int):
     ).fetchone()
     if course is None:
         return "Kurs nicht gefunden.", 404
-    units = db.execute(
-        "SELECT * FROM course_units WHERE course_id = ? ORDER BY position, id",
-        (course_id,),
-    ).fetchall()
     plans = db.execute(
         "SELECT p.*, (SELECT COALESCE(SUM(duration_minutes), 0) FROM plan_items i"
         " WHERE i.plan_id = p.id) AS item_minutes"
@@ -141,7 +117,7 @@ def detail(course_id: int):
     ).fetchall()
     crumbs = breadcrumb(db, course["folder_id"])
     return render_template(
-        "course_detail.html", course=course, units=units, plans=plans, crumbs=crumbs
+        "course_detail.html", course=course, plans=plans, crumbs=crumbs
     )
 
 

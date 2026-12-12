@@ -167,3 +167,13 @@ label input, label select, label textarea { margin-top: 0.25rem; font-weight: 40
 .login-card .btn { width: 100%; }
 .divider { text-align: center; color: var(--muted); margin: 0.8rem 0; font-size: 0.85rem; }
 .btn-secondary { display: block; text-align: center; background: #e2ecf5; border-color: #c3d5e6; color: var(--primary-dark); }
+
+.plan-header-row {
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--primary-dark);
+  border-bottom: 2px solid var(--primary);
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.7rem;
+}
+.plan-header-row span { display: block; line-height: 1.2; }
