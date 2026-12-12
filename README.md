@@ -1,0 +1,96 @@
+# Schwimmplaner
+
+Trainings- und Kursplanverwaltung für Schwimmkurse als leichtgewichtige Web-App
+(ein Docker-Container, SQLite, PWA für mobilen Zugang mit Offline-Zugriff auf
+bereits aufgerufene Pläne).
+
+## Funktionen
+
+- **Ordnersystem** – beliebig verschachtelte Ordner, Kurse werden Ordnern zugeordnet
+- **Kurse** mit **Gesamtplan**: Lerneinheiten mit Thema und Zeitumfang
+- **Übungskatalog**: Inhalt, Ort, Medien/Hilfsmittel, Bemerkungen, Kategorien, Tags
+- **Trainingspläne** pro Kurs, Darstellung wie Vorlage (Zeit / Thema / Inhalte-Übung /
+  Ort / Medien-Hilfsmittel / Bemerkungen), Übungen per Klick aus dem Katalog übernehmen
+- **Tags** für Übungen und Pläne, Filter im Katalog
+- **Export** als **PDF** (A4 quer) und **XLSX**
+- **Login**: OIDC (PocketID, Code Flow + PKCE) **und** lokale Benutzer
+- **Sichere Sessions**: Serverseitige Sessions in SQLite, HttpOnly-Cookie
+  (SameSite=Lax, Secure hinter HTTPS), Idle-Timeout + absolute Lifetime,
+  CSRF-Schutz bei allen schreibenden Aktionen, Passwörter als PBKDF2-Hashes
+- **Rollen**: Admin / Trainer / Betrachter
+
+## Schnellstart
+
+```bash
+cp .env.example .env
+# SECRET_KEY setzen: openssl rand -hex 32
+docker compose up -d --build
+```
+
+Beim ersten Start wird automatisch ein Admin-Account erzeugt. Nutzername und
+Passwort stehen im Container-Log:
+
+```bash
+docker logs schwimmplaner
+```
+
+Die App ist danach unter `http://<Host-IP>:8080` erreichbar – **ohne eingebauten
+Reverse Proxy**. Der bereits vorhandene Reverse Proxy zeigt einfach auf Port 8080.
+
+## PocketID einrichten
+
+1. In PocketID einen neuen Client anlegen (Confidential, Code Flow + PKCE).
+2. Redirect-URI: `https://<deine-app-url>/auth/oidc/callback` bzw. `http://<ip>:8080/auth/oidc/callback`
+3. In `.env` eintragen: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
+   `OIDC_REDIRECT_URI` und optional `OIDC_ADMIN_SUBJECTS` (Komma-Liste von
+   PocketID-Benutzernamen, die automatisch Admin sind).
+4. `docker compose up -d` neu starten. Auf der Loginseite erscheint der Button
+   „Mit PocketID anmelden“. Neue OIDC-Benutzer erhalten die Rolle aus
+   `OIDC_DEFAULT_ROLE` (Standard: Betrachter); Rollen können von Admins in der
+   Benutzerverwaltung geändert werden. Lokale Benutzer bleiben unabhängig davon
+   bestehen.
+
+## Mobile Zugang (Android)
+
+Die App ist eine installierbare PWA: In Chrome/Android → Menü →
+„Zum Startbildschirm hinzufügen“. Bereits aufgerufene Trainingspläne werden
+lokal gecacht und sind offline lesbar; Änderungen brauchen eine Verbindung.
+
+## Konfiguration (`.env`)
+
+| Variable | Bedeutung |
+|---|---|
+| `SECRET_KEY` | Pflicht, ≥ 32 Zeichen, sichert Sessions |
+| `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASSWORD` | erster Admin (Passwort leer = Zufall im Log) |
+| `OIDC_*` | PocketID-Anbindung (siehe oben) |
+| `SESSION_LIFETIME_HOURS` | absolute Session-Laufzeit (Standard 12 h) |
+| `SESSION_IDLE_HOURS` | Idle-Timeout (Standard 2 h) |
+| `URL_SCHEME` | `https` setzen, wenn HTTPS-Proxy vorgeschaltet ist (Secure-Cookie) |
+| `PORT` | Container-Port (Standard 8080) |
+
+Daten liegen in `/data` (SQLite + Schlüsseldatei) – Volume `schwimmplaner-data`.
+Backup genügt: `docker run --rm -v schwimmplaner-data:/data -v $PWD:/backup alpine tar czf /backup/data.tgz /data`.
+
+## Ohne Docker (Entwicklung)
+
+```bash
+pip install -r requirements.txt
+export SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))")
+export DATA_DIR=./data
+python wsgi.py  # http://localhost:8080
+```
+
+## Projektstruktur
+
+```
+app/
+  schema.sql          Datenbankschema (SQLite)
+  auth.py             Sessions, Passwörter, Rollen, CSRF
+  oidc.py             OIDC (Discovery, PKCE, Token-Exchange, Userinfo)
+  helpers.py          Tags, Ordnerbaum
+  routes/             main, auth, folders, courses, plans, exercises, users
+  exports/            PDF (reportlab), XLSX (openpyxl)
+  templates/          Jinja2-Templates (deutsch)
+  static/             CSS, JS, Service Worker (Offline), Manifest
+wsgi.py               Waitress-Start
+```

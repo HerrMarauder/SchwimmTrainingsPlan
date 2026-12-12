@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ plan.title }} – Schwimmplaner{% endblock %}
+{% block content %}
+<p class="breadcrumbs">
+  <a href="{{ url_for('courses.index') }}">Kurse</a> ›
+  <a href="{{ url_for('courses.detail', course_id=plan.course_id) }}">{{ plan.course_title }}</a> ›
+  {{ plan.title }}
+</p>
+<div class="page-head">
+  <h1>{{ plan.title }}</h1>
+  <div>
+    <a class="btn btn-primary" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF exportieren</a>
+    <a class="btn" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX exportieren</a>
+    {% if g.user.role != 'viewer' %}
+    <a class="btn" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
+    {% endif %}
+  </div>
+</div>
+<p class="muted">
+  {% if plan.plan_date %}{{ plan.plan_date }} · {% endif %}Gesamtdauer: {{ total }} Minuten
+  {% if plan.theme %} · Thema: {{ plan.theme }}{% endif %}
+</p>
+
+<table class="plan-table">
+  <thead>
+    <tr>
+      <th class="col-zeit">Zeit<br><span class="plan-total">{{ total }} Min.</span></th>
+      <th class="col-thema">Thema{% if plan.theme %}<br><span class="plan-theme">{{ plan.theme }}</span>{% endif %}</th>
+      <th>Inhalte / Übung</th>
+      <th>Ort</th>
+      <th>Medien / Hilfsmittel</th>
+      <th>Bemerkungen</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for item in items %}
+    <tr>
+      <td>{{ item.duration_minutes }} Min.</td>
+      <td>{{ item.title }}</td>
+      <td>
+        {% if item.exercise_title %}<strong>{{ item.exercise_title }}</strong><br>{% endif %}
+        {{ item.content }}
+      </td>
+      <td>{{ item.location }}</td>
+      <td>{{ item.media }}</td>
+      <td>{{ item.remarks }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">Keine Einträge. Plan bearbeiten, um Übungen hinzuzufügen.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

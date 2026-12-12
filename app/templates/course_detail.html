@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }} – Schwimmplaner{% endblock %}
+{% block content %}
+<p class="breadcrumbs">
+  <a href="{{ url_for('courses.index') }}">Alle</a>
+  {% for c in crumbs %} › <a href="{{ url_for('courses.index', folder=c.id) }}">{{ c.name }}</a>{% endfor %}
+  › {{ course.title }}
+</p>
+<div class="page-head">
+  <h1>{{ course.title }}</h1>
+  {% if g.user.role != 'viewer' %}
+  <div>
+    <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan</a>
+    <a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>
+    <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}" class="inline"
+          onsubmit="return confirm('Kurs inkl. aller Pläne wirklich löschen?')">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <button class="btn btn-danger" type="submit">Löschen</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% if course.description %}<p>{{ course.description }}</p>{% endif %}
+{% if course.weekday %}<p class="muted">{{ course.weekday }}</p>{% endif %}
+
+<section>
+  <h2>Gesamtplan – Lerneinheiten</h2>
+  <table class="data-table">
+    <thead><tr><th>#</th><th>Thema</th><th>Zeitumfang</th><th>Notizen</th></tr></thead>
+    <tbody>
+    {% for unit in units %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ unit.topic }}</td>
+        <td>{{ unit.duration_minutes }} Min.</td>
+        <td>{{ unit.notes }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Noch keine Lerneinheiten angelegt.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if units %}
+  <p class="muted">Summe: {{ units | map(attribute='duration_minutes') | sum }} Minuten</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Trainingspläne</h2>
+  <table class="data-table">
+    <thead><tr><th>Titel</th><th>Datum</th><th>Dauer (aus Einträgen)</th><th></th></tr></thead>
+    <tbody>
+    {% for plan in plans %}
+      <tr>
+        <td><a href="{{ url_for('plans.detail', plan_id=plan.id) }}"><strong>{{ plan.title }}</strong></a></td>
+        <td>{{ plan.plan_date or '—' }}</td>
+        <td>{{ plan.item_minutes }} Min.</td>
+        <td class="actions">
+          {% if g.user.role != 'viewer' %}
+          <a class="btn btn-small" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Noch keine Trainingspläne.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

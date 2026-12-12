@@ -1,0 +1,154 @@
+import secrets
+import urllib.parse
+from datetime import datetime, timezone
+
+from flask import (
+    Blueprint,
+    current_app,
+    g,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from .. import oidc
+from ..auth import (
+    clear_session_cookie,
+    create_session,
+    destroy_session,
+    hash_password,
+    set_session_cookie,
+    verify_password,
+)
+from ..db import get_db
+
+bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        db = get_db()
+        user = db.execute(
+            "SELECT * FROM users WHERE username = ? AND auth_source = 'local' AND active = 1",
+            (username,),
+        ).fetchone()
+        if user is not None and verify_password(password, user["password_hash"]):
+            token, _csrf = create_session(user["id"])
+            dest = _safe_next()
+            resp = redirect(dest)
+            set_session_cookie(resp, token)
+            return resp
+        error = "Benutzername oder Passwort falsch."
+    return render_template(
+        "login.html", error=error, oidc_enabled=current_app.config["OIDC_ENABLED"]
+    )
+
+
+@bp.route("/logout", methods=["POST"])
+def logout():
+    token = g.get("session_token")
+    if token:
+        destroy_session(token)
+    resp = redirect(url_for("auth.login"))
+    clear_session_cookie(resp)
+    return resp
+
+
+def _safe_next() -> str:
+    nxt = request.args.get("next") or request.form.get("next") or "/"
+    if not nxt.startswith("/") or nxt.startswith("//"):
+        return "/"
+    return nxt
+
+
+@bp.route("/oidc/login")
+def oidc_login():
+    if not current_app.config["OIDC_ENABLED"]:
+        return redirect(url_for("auth.login"))
+    state = secrets.token_urlsafe(24)
+    nonce = secrets.token_urlsafe(24)
+    verifier, challenge = oidc.make_pkce()
+    db = get_db()
+    db.execute(
+        "INSERT INTO oidc_state (state, code_verifier, nonce, return_to) VALUES (?, ?, ?, ?)",
+        (state, verifier, nonce, _safe_next()),
+    )
+    db.commit()
+    try:
+        discovery = oidc.get_discovery()
+        auth_url = oidc.build_authorize_url(discovery, state, nonce, challenge)
+    except Exception:
+        current_app.logger.exception("OIDC-Discovery fehlgeschlagen")
+        db.execute("DELETE FROM oidc_state WHERE state = ?", (state,))
+        db.commit()
+        return render_template(
+            "login.html",
+            error="OIDC-Provider nicht erreichbar. Lokal anmelden oder später erneut versuchen.",
+            oidc_enabled=True,
+        )
+    return redirect(auth_url)
+
+
+@bp.route("/oidc/callback")
+def oidc_callback():
+    if not current_app.config["OIDC_ENABLED"]:
+        return redirect(url_for("auth.login"))
+    code = request.args.get("code", "")
+    state = request.args.get("state", "")
+    db = get_db()
+    row = db.execute(
+        "SELECT * FROM oidc_state WHERE state = ?", (state,)
+    ).fetchone()
+    if row is None or not code:
+        return redirect(url_for("auth.login"))
+    db.execute("DELETE FROM oidc_state WHERE state = ?", (state,))
+    db.commit()
+
+    try:
+        discovery = oidc.get_discovery()
+        tokens = oidc.exchange_code(discovery, code, row["code_verifier"])
+        userinfo = oidc.fetch_userinfo(discovery, tokens["access_token"])
+    except Exception:
+        current_app.logger.exception("OIDC-Login fehlgeschlagen")
+        return render_template("login.html", error="OIDC-Login fehlgeschlagen.", oidc_enabled=True)
+
+    sub = str(userinfo.get("sub", ""))
+    if not sub:
+        return render_template("login.html", error="OIDC: sub fehlt.", oidc_enabled=True)
+
+    user = db.execute("SELECT * FROM users WHERE oidc_sub = ?", (sub,)).fetchone()
+    username = (
+        userinfo.get("preferred_username")
+        or userinfo.get("email")
+        or f"oidc-{sub[:12]}"
+    )
+    role = current_app.config["OIDC_DEFAULT_ROLE"]
+    if sub in current_app.config["OIDC_ADMIN_SUBJECTS"]:
+        role = "admin"
+
+    if user is None:
+        cur = db.execute(
+            "INSERT INTO users (username, name, email, role, auth_source, oidc_sub)"
+            " VALUES (?, ?, ?, ?, 'oidc', ?)",
+            (
+                username,
+                userinfo.get("name") or username,
+                userinfo.get("email") or "",
+                role,
+                sub,
+            ),
+        )
+        db.commit()
+        user = db.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    elif not user["active"]:
+        return render_template("login.html", error="Konto deaktiviert.", oidc_enabled=True)
+
+    token, _csrf = create_session(user["id"])
+    resp = redirect(row["return_to"] or "/")
+    set_session_cookie(resp, token)
+    return resp

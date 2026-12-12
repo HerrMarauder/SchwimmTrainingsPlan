@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Schwimmplaner{% endblock %}</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2c5f8a">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">🏊 Schwimmplaner</a>
+  {% if g.user %}
+  <nav>
+    <a href="{{ url_for('courses.index') }}">Kurse &amp; Pläne</a>
+    <a href="{{ url_for('exercises.index') }}">Übungskatalog</a>
+    {% if g.user.role == 'admin' %}<a href="{{ url_for('users.index') }}">Benutzer</a>{% endif %}
+  </nav>
+  <div class="userbox">
+    <span>{{ g.user.name }}</span>
+    <span class="role-badge role-{{ g.user.role }}">{{ g.user.role }}</span>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <button class="btn btn-small" type="submit">Abmelden</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script>
+if ('serviceWorker' in navigator && {{ 1 if g.user else 0 }}) {
+  navigator.serviceWorker.register('/sw.js');
+}
+</script>
+</body>
+</html>

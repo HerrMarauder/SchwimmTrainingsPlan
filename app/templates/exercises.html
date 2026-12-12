@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Übungskatalog – Schwimmplaner{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Übungskatalog</h1>
+  {% if g.user.role != 'viewer' %}
+  <a class="btn btn-primary" href="{{ url_for('exercises.create') }}">+ Neue Übung</a>
+  {% endif %}
+</div>
+
+<form class="searchbar" method="get">
+  <input type="search" name="q" placeholder="Übungen suchen…" value="{{ search }}">
+  {% if current_category %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
+  {% if current_tag %}<input type="hidden" name="tag" value="{{ current_tag }}">{% endif %}
+  <button class="btn" type="submit">Suchen</button>
+</form>
+
+<div class="layout-2col">
+  <aside>
+    <h2>Kategorien</h2>
+    <ul class="filter-list">
+      <li><a href="{{ url_for('exercises.index') }}" class="{{ 'active' if not current_category and not current_tag }}">Alle</a></li>
+      {% for cat in categories %}
+      <li>
+        <a href="{{ url_for('exercises.index', category=cat.id) }}" class="{{ 'active' if current_category == cat.id }}">
+          {{ cat.name }} <span class="muted">({{ cat.cnt }})</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    <h2>Tags</h2>
+    <div class="tagcloud">
+      {% for t in tags %}
+      <a class="tag {{ 'tag-active' if current_tag == t.name }}" href="{{ url_for('exercises.index', tag=t.name) }}">{{ t.name }} ({{ t.cnt }})</a>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <section>
+    <table class="data-table">
+      <thead>
+        <tr><th>Übung</th><th>Kategorie</th><th>Ort</th><th>Medien / Hilfsmittel</th><th>Tags</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for e in exercises %}
+        <tr>
+          <td><strong>{{ e.title }}</strong>
+            {% if e.content %}<div class="muted clamp">{{ e.content }}</div>{% endif %}</td>
+          <td>{{ e.category_name or '—' }}</td>
+          <td>{{ e.location or '—' }}</td>
+          <td>{{ e.media or '—' }}</td>
+          <td class="tagcell">{{ e.tag_list or '' }}</td>
+          <td class="actions">
+            {% if g.user.role != 'viewer' %}
+            <a class="btn btn-small" href="{{ url_for('exercises.edit', exercise_id=e.id) }}">Bearbeiten</a>
+            <form class="inline" method="post" action="{{ url_for('exercises.delete', exercise_id=e.id) }}"
+                  onsubmit="return confirm('Übung wirklich löschen?')">
+              <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+              <button class="btn btn-small btn-danger" type="submit">Löschen</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">Keine Übungen gefunden.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmelden – Schwimmplaner</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2c5f8a">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-page">
+<div class="login-card">
+  <h1>🏊 Schwimmplaner</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
+    <label>Benutzername
+      <input name="username" autofocus autocomplete="username" required>
+    </label>
+    <label>Passwort
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn btn-primary" type="submit">Anmelden</button>
+  </form>
+  {% if oidc_enabled %}
+  <div class="divider">oder</div>
+  <a class="btn btn-secondary" href="{{ url_for('auth.oidc_login') }}">Mit PocketID anmelden</a>
+  {% endif %}
+</div>
+</body>
+</html>
