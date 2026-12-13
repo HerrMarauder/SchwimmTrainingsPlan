@@ -59,6 +59,10 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
     def p(text, style=body):
         return Paragraph(_esc(text), style)
 
+    def p_markup(text, style=body):
+        # Fuer vorformatiertes Markup: Teile sind bereits escaped
+        return Paragraph(text, style)
+
     header_line = Table(
         [[
             p(f"Zeit: {total} min", head),
@@ -98,7 +102,7 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
         data.append(
             [
                 p(f"{item['duration_minutes']} min"),
-                p("<br/>".join(content_lines)),
+                p_markup("<br/>".join(content_lines)),
                 p(item["location"]),
                 p(item["media"]),
                 p(item["remarks"]),
@@ -171,6 +175,10 @@ def render_course_pdf(course, plans_with_items) -> bytes:
 
     def p(text, style=body):
         return Paragraph(_esc(text), style)
+
+    def p_markup(text, style=body):
+        # Fuer vorformatiertes Markup: Teile sind bereits escaped
+        return Paragraph(text, style)
 
     story = [Paragraph(_esc(course["title"]), title_style), Spacer(1, 3 * mm)]
 
@@ -245,7 +253,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
             data.append(
                 [
                     p(f"{item['duration_minutes']} min"),
-                    p("<br/>".join(content_lines)),
+                    p_markup("<br/>".join(content_lines)),
                     p(item["location"]),
                     p(item["media"]),
                     p(item["remarks"]),

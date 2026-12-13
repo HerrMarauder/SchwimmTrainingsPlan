@@ -79,6 +79,8 @@ def detail(plan_id: int):
         " WHERE i.plan_id = ? ORDER BY i.position, i.id",
         (plan_id,),
     ).fetchall()
+    # Webansicht wie Exporte: Materialkurzfassung in der Medien-Spalte
+    items = [_as_dict_with_material_media(db, row) for row in items]
     total = sum(i["duration_minutes"] for i in items)
     course = db.execute(
         "SELECT * FROM courses WHERE id = ?", (plan["course_id"],)
@@ -332,6 +334,13 @@ def _item_media_with_materials(db, row):
     return f"{media}; {summary}" if media else summary
 
 
+def _as_dict_with_material_media(db, row):
+    # Zeile als dict mit Medien-Spalte inkl. Materialkurzfassung
+    item = dict(row)
+    item["media"] = _item_media_with_materials(db, row)
+    return item
+
+
 def _export_items(db, plan_id: int):
     # Zeilen fuer Exporte: Medien-Spalte um Materialkurzfassung ergaenzen
     rows = db.execute(
@@ -340,12 +349,7 @@ def _export_items(db, plan_id: int):
         " WHERE i.plan_id = ? ORDER BY i.position, i.id",
         (plan_id,),
     ).fetchall()
-    items = []
-    for row in rows:
-        item = dict(row)
-        item["media"] = _item_media_with_materials(db, row)
-        items.append(item)
-    return items
+    return [_as_dict_with_material_media(db, row) for row in rows]
 
 
 def _plans_with_items(db, course_id: int):
