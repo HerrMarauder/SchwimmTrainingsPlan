@@ -5,8 +5,8 @@ from flask import Blueprint, Response, g, redirect, render_template, request, ur
 
 from ..auth import login_required
 from ..db import get_db
-from ..exports.ods import ODS_MIMETYPE, render_course_ods, render_plan_ods
 from ..exports.pdf import render_course_pdf, render_plan_pdf
+from ..exports.png import PNG_MIMETYPE, pdf_to_png
 from ..helpers import (
     format_le,
     le_deviation_pct,
@@ -483,10 +483,10 @@ def export_pdf(plan_id: int):
     )
 
 
-@bp.route("/plans/<int:plan_id>/export.ods")
+@bp.route("/plans/<int:plan_id>/export.png")
 @login_required
-def export_ods(plan_id: int):
-    # Offenes Tabellenformat statt XLSX (Drucklayout sauber steuerbar)
+def export_png(plan_id: int):
+    # Bild-Export parallel zur PDF: PDF-Layout gerendert als PNG-Bild
     db = get_db()
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
@@ -495,15 +495,16 @@ def export_ods(plan_id: int):
         "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
     ).fetchone()
     labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
-    _le_full, le_short = labels.get(plan["id"], ("", ""))
+    le_full, _le_short = labels.get(plan["id"], ("", ""))
     items = _export_items(db, plan_id)
-    data = render_plan_ods(plan, items, le_short, _course_footer(db, plan["course_id"]))
+    pdf = render_plan_pdf(plan, items, le_full, _course_footer(db, plan["course_id"]))
+    data = pdf_to_png(pdf)
     filename = _export_filename(
-        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "ods"
+        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "png"
     )
     return Response(
         data,
-        mimetype=ODS_MIMETYPE,
+        mimetype=PNG_MIMETYPE,
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
@@ -535,7 +536,7 @@ def export_selected(course_id: int):
     if error:
         return error
     fmt = request.form.get("format", "pdf")
-    if fmt not in ("pdf", "ods"):
+    if fmt not in ("pdf", "png"):
         fmt = "pdf"
     ids = {
         int(v) for v in request.form.getlist("plan_ids")
@@ -551,8 +552,8 @@ def export_selected(course_id: int):
         data = render_course_pdf(course, selected)
         mimetype = "application/pdf"
     else:
-        data = render_course_ods(course, selected)
-        mimetype = ODS_MIMETYPE
+        data = pdf_to_png(render_course_pdf(course, selected))
+        mimetype = PNG_MIMETYPE
     filename = _export_filename("Kursplan", [course["title"], course["course_year"]], fmt)
     return Response(
         data,
@@ -561,18 +562,20 @@ def export_selected(course_id: int):
     )
 
 
-@bp.route("/courses/<int:course_id>/export.ods")
+@bp.route("/courses/<int:course_id>/export.png")
 @login_required
-def export_course_ods(course_id: int):
+def export_course_png(course_id: int):
+    # Kursplan als ein langes Bild (eine PDF-Seite unter der anderen)
     db = get_db()
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
     plans_with_items = _plans_with_items(db, course_id, course["le_minutes"])
-    data = render_course_ods(course, plans_with_items)
-    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "ods")
+    pdf = render_course_pdf(course, plans_with_items)
+    data = pdf_to_png(pdf)
+    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "png")
     return Response(
         data,
-        mimetype=ODS_MIMETYPE,
+        mimetype=PNG_MIMETYPE,
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
