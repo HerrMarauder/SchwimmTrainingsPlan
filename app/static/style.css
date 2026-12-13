@@ -59,6 +59,12 @@ h2 { font-size: 1.05rem; margin: 0.8rem 0 0.5rem; color: var(--primary-dark); }
 .btn-danger { border-color: var(--danger); color: var(--danger); }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
+/* Icon-Buttons: nur Symbol statt Text, Bedeutung via title/aria-label */
+.btn-ico { padding: 0.32rem 0.42rem; line-height: 0; }
+.btn-ico svg { width: 15px; height: 15px; display: block; }
+.btn-ico.btn-primary { color: #fff; }
+/* Symbol inline neben Buttontext (z. B. Trainingsmodus) */
+.ico-inline { width: 13px; height: 13px; vertical-align: -2px; }
 
 .muted { color: var(--muted); font-size: 0.9rem; }
 .error { color: var(--danger); font-weight: 600; }
@@ -301,6 +307,9 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
 
   .btn { padding: 0.55rem 0.9rem; font-size: 0.95rem; }
   .btn-small { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+  /* Touch: Icon-Buttons etwas groesser anfassen */
+  .btn-ico { padding: 0.45rem 0.55rem; }
+  .btn-ico svg { width: 17px; height: 17px; }
   .page-head > div, .row-actions, .actions { gap: 0.35rem; }
 
   .data-table { font-size: 0.88rem; min-width: 540px; }

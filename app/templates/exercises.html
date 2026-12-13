@@ -142,15 +142,15 @@
           <td class="tagcell">{{ e.tag_list or '' }}</td>
           <td class="actions">
             {% if g.user.role != 'viewer' %}
-            <a class="btn btn-small" href="{{ url_for('exercises.edit', exercise_id=e.id) }}">Bearbeiten</a>
+            <a class="btn btn-small btn-ico" href="{{ url_for('exercises.edit', exercise_id=e.id) }}" title="Bearbeiten" aria-label="Bearbeiten"><svg><use href="#i-edit"/></svg></a>
             <form class="inline" method="post" action="{{ url_for('exercises.duplicate', exercise_id=e.id) }}">
               <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
-              <button class="btn btn-small" type="submit" title="Übung duplizieren">Duplizieren</button>
+              <button class="btn btn-small btn-ico" type="submit" title="Übung duplizieren" aria-label="Duplizieren"><svg><use href="#i-copy"/></svg></button>
             </form>
             <form class="inline" method="post" action="{{ url_for('exercises.delete', exercise_id=e.id) }}"
                   onsubmit="return confirm('Übung wirklich löschen?')">
               <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
-              <button class="btn btn-small btn-danger" type="submit">Löschen</button>
+              <button class="btn btn-small btn-danger btn-ico" type="submit" title="Löschen" aria-label="Löschen"><svg><use href="#i-trash"/></svg></button>
             </form>
             {% endif %}
           </td>

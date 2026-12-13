@@ -32,7 +32,7 @@
         <form class="inline" method="post" action="{{ url_for('materials.delete', material_id=m.id) }}"
               onsubmit="return confirm('Material wirklich löschen?')">
           <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
-          <button class="btn btn-small btn-danger" type="submit" {{ 'disabled title="Wird noch verwendet"' if m.usage_count }}>Löschen</button>
+          <button class="btn btn-small btn-danger btn-ico" type="submit" title="{{ 'Wird noch verwendet' if m.usage_count else 'Löschen' }}" aria-label="{{ 'Wird noch verwendet' if m.usage_count else 'Löschen' }}" {{ 'disabled' if m.usage_count }}><svg><use href="#i-trash"/></svg></button>
         </form>
       </td>
     </tr>

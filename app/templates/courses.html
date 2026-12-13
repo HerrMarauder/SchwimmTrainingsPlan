@@ -53,7 +53,7 @@
           <td>{{ course.total_minutes }} Min.</td>
           <td class="actions">
             {% if visible[course.id] in ('edit', 'owner') %}
-            <a class="btn btn-small" href="{{ url_for('courses.edit', course_id=course.id) }}">Bearbeiten</a>
+            <a class="btn btn-small btn-ico" href="{{ url_for('courses.edit', course_id=course.id) }}" title="Kurs bearbeiten" aria-label="Kurs bearbeiten"><svg><use href="#i-edit"/></svg></a>
             {% endif %}
           </td>
         </tr>
