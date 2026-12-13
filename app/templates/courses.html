@@ -4,7 +4,7 @@
 <div class="page-head">
   <h1>Kurse &amp; Trainingspläne</h1>
   <div>
-    <button class="btn" id="sync-all-offline" type="button" title="Alle für dich sichtbaren Pläne auf diesem Gerät offline speichern">📱 Alles offline verfügbar machen</button>
+    <button class="btn" id="sync-all-offline" type="button" title="Als installierte App (PWA): alle für dich sichtbaren Kurse und Pläne offline speichern. Im Browser: Daten einmalig neu vom Server laden.">🔄 Sync</button>
     <a class="btn btn-primary" href="{{ url_for('courses.create', folder=current_folder or '') }}">+ Neuer Kurs</a>
     {% if g.user.role != 'viewer' %}<a class="btn" href="{{ url_for('folders.create', parent=current_folder or '') }}">+ Neuer Ordner</a>{% endif %}
   </div>

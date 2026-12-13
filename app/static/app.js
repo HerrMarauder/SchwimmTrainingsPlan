@@ -107,7 +107,6 @@ function hideBanner() {
   if (b) { b.hidden = true; b.innerHTML = ""; }
 }
 
-// Snapshot eines Formulars: skalare Felder + Zeilen (mit stabiler Item-ID)
 function snapshot(form) {
   const scalars = {};
   const rowByNum = {};
@@ -125,7 +124,6 @@ function snapshot(form) {
   return { scalars: scalars, rows: Object.values(rowByNum) };
 }
 
-// Diff Basis -> aktuell: nur tatsaechlich veraenderte Werte als Operationen
 function diffOps(base, cur) {
   const ops = { meta: {}, item_set: [], item_add: [], item_delete: [], tags: null };
   let changed = false;
@@ -303,7 +301,14 @@ function syncQueue(summary) {
   }).catch(() => syncFailed("Keine Verbindung zum Server. Die \u00c4nderungen bleiben lokal gespeichert."));
 }
 
-// ---------- Alles offline verf\u00fcgbar machen ----------
+// ---------- Sync-Button: PWA = offline speichern, Browser = Daten neu laden ----------
+function isStandalone() {
+  return (
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true
+  );
+}
+
 function prepareOfflineAll() {
   const b = bannerContent(
     "<strong>\ud83d\udcf1 Bereite Offline-Nutzung vor\u2026</strong> <span id=\"offline-progress\"></span>"
@@ -313,17 +318,25 @@ function prepareOfflineAll() {
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
     .then((data) => {
       const plans = data.plans || [];
+      const courses = data.courses || [];
       if (!plans.length) {
-        bannerContent("<strong>Keine Pl\u00e4ne zum Offline-Speichern gefunden.</strong>");
+        bannerContent(
+          "<strong>Keine Pl\u00e4ne zum Offline-Speichern gefunden.</strong> " +
+          "Gespeichert werden nur Kurse und Pl\u00e4ne, die dir geh\u00f6ren oder die f\u00fcr dich freigegeben wurden " +
+          "(Admins und Kursadmins erfassen automatisch alle)."
+        );
         return;
       }
       const urls = [];
+      courses.forEach((c) => { urls.push(c.url); });
       plans.forEach((p) => { urls.push(p.url, p.edit_url); });
       let done = 0, failed = 0;
       function next() {
         if (!urls.length) {
           bannerContent(
-            "<strong>\u2705 " + plans.length + " Pl\u00e4ne offline verf\u00fcgbar" +
+            "<strong>\u2705 " + plans.length + " Pl\u00e4ne" +
+            (courses.length ? " und " + courses.length + " Kurse" : "") +
+            " offline verf\u00fcgbar" +
             (failed ? " (" + failed + " Anfragen fehlgeschlagen)" : "") + ".</strong> " +
             "Du kannst sie jetzt ohne Verbindung \u00f6ffnen und bearbeiten."
           );
@@ -338,13 +351,12 @@ function prepareOfflineAll() {
       }
       next();
     })
-    .catch(() => bannerContent("<strong>\u26a0\ufe0f Offline-Vorbereitung fehlgeschlagen \u2013 bitte erneut versuchen.</strong>"));
+    .catch(() => bannerContent("<strong>\u26a0\ufe0f Sync fehlgeschlagen \u2013 bitte erneut versuchen.</strong>"));
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const offlineForm = document.querySelector("form[data-offline-sync]");
   if (offlineForm) {
-    // Basis-Snapshot (unveraenderter Zustand beim Laden) fuer spaetere Merge-Diffs
     offlineForm.dataset.baseSnapshot = JSON.stringify(snapshot(offlineForm));
     offlineForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -389,6 +401,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const syncAllBtn = document.getElementById("sync-all-offline");
   if (syncAllBtn) {
     syncAllBtn.addEventListener("click", () => {
+      if (!isStandalone()) {
+        syncAllBtn.disabled = true;
+        fetch("/api/offline-manifest")
+          .catch(() => {})
+          .finally(() => { location.reload(); });
+        return;
+      }
       syncAllBtn.disabled = true;
       prepareOfflineAll().finally(() => { syncAllBtn.disabled = false; });
     });

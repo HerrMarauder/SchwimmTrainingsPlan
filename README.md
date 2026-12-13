@@ -73,12 +73,19 @@ Die App ist eine installierbare PWA: In Chrome/Android → Menü →
 „Zum Startbildschirm hinzufügen“.
 
 **Offline nutzen:** Bereits einmal aufgerufene Trainingspläne werden lokal
-gespeichert und sind offline lesbar. Über den Button **„📱 Alles offline
-verfügbar machen"** auf der Kurse-Seite werden alle für dich sichtbaren
-Pläne mit einem Klick auf dem Gerät gespeichert. Der Plan-Editor lässt sich
-auch offline bearbeiten: Änderungen werden lokal vorgehalten (gelbes Banner)
-und automatisch synchronisiert, sobald wieder eine Verbindung besteht
-(auch beim nächsten Öffnen der App).
+gespeichert und sind offline lesbar. Über den Button **„🔄 Sync"** auf der
+Kurse-Seite werden – als installierte App (PWA) – alle für dich sichtbaren
+Kurse und Pläne mit einem Klick auf dem Gerät gespeichert. Gespeichert werden
+dabei nur Kurse und Pläne, die dir gehören oder die für dich freigegeben
+wurden (Admins und Kursadmins erfassen automatisch alle). Der Plan-Editor
+lässt sich auch offline bearbeiten: Änderungen werden lokal vorgehalten
+(gelbes Banner) und automatisch synchronisiert, sobald wieder eine Verbindung
+besteht (auch beim nächsten Öffnen der App).
+
+**Sync im Browser vs. in der installierten App:** Im normalen Browser
+(kein Standalone-Modus) speichert der Sync-Button nichts offline – er lädt
+die Daten einmalig neu vom Server. Offline-Speichern und Offline-Bearbeitung
+sind der installierten PWA vorbehalten.
 
 **Merging bei Konflikten:** Offline werden nur die tatsächlich geänderten
 Felder übertragen. Beim Synchronisieren werden deine Änderungen mit dem
@@ -89,7 +96,9 @@ Konflikte zusammengeführt wurden.
 
 **Grenzen der Offline-Funktion:**
 - Offline verfügbar sind nur Pläne/Seiten, die man zuvor online geöffnet hat
-  (oder per „Alles offline verfügbar machen" heruntergeladen wurden)
+  (oder per „Sync" in der installierten App heruntergeladen wurden)
+- Offline-Speichern funktioniert nur in der installierten PWA, nicht im
+  normalen Browser (dort lädt Sync die Daten nur einmalig neu)
 - Die Synchronisierung benötigt eine noch gültige Anmeldung (bis zu 12 h)
 - Wurde dasselbe Feld gleichzeitig offline und online geändert, gewinnt die
   offline Änderung

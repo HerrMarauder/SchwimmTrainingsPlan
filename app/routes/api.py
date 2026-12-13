@@ -5,7 +5,7 @@ from flask import Blueprint, g, request
 from ..auth import login_required
 from ..db import get_db
 from ..helpers import set_plan_tags
-from ..permissions import PERM_EDIT, load_plan
+from ..permissions import PERM_EDIT, load_plan, visible_courses_filter
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -25,18 +25,15 @@ ITEM_FIELD_COLS = {
 @login_required
 def offline_manifest():
     db = get_db()
-    if g.user["role"] in ("admin", "kursadmin"):
-        cond = ""
-        params: tuple = ()
-    else:
-        cond = (
-            " WHERE (c.owner_id = ? OR EXISTS (SELECT 1 FROM course_shares s"
-            " WHERE s.course_id = c.id AND (s.user_id = ? OR s.user_id IS NULL)))"
-        )
-        params = (g.user["id"], g.user["id"])
-    rows = db.execute(
+    cond, params = visible_courses_filter()
+    where = f" WHERE {cond}" if cond else ""
+    plans = db.execute(
         "SELECT p.id, p.title, c.title AS course"
-        " FROM training_plans p JOIN courses c ON c.id = p.course_id" + cond,
+        " FROM training_plans p JOIN courses c ON c.id = p.course_id" + where,
+        params,
+    ).fetchall()
+    courses = db.execute(
+        "SELECT c.id, c.title FROM courses c" + where,
         params,
     ).fetchall()
     return {
@@ -48,8 +45,12 @@ def offline_manifest():
                 "url": f"/plans/{r['id']}",
                 "edit_url": f"/plans/{r['id']}/edit",
             }
-            for r in rows
-        ]
+            for r in plans
+        ],
+        "courses": [
+            {"id": r["id"], "title": r["title"], "url": f"/courses/{r['id']}"}
+            for r in courses
+        ],
     }
 
 

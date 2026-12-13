@@ -12,6 +12,18 @@ def at_least(permission: str, minimum: str) -> bool:
     return _PERM_ORDER.get(permission, 0) >= _PERM_ORDER.get(minimum, 99)
 
 
+def visible_courses_filter(user=None):
+    user = user if user is not None else g.get("user")
+    if user is None:
+        return "1 = 0", []
+    if user["role"] in ("admin", "kursadmin"):
+        return "", []
+    return (
+        "(c.owner_id = ? OR EXISTS (SELECT 1 FROM course_shares s"
+        " WHERE s.course_id = c.id AND (s.user_id = ? OR s.user_id IS NULL)))"
+    ), [user["id"], user["id"]]
+
+
 def course_permission(db, course, user=None) -> str:
     user = user if user is not None else g.get("user")
     if user is None or course is None:

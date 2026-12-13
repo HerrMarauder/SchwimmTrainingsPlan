@@ -10,6 +10,7 @@ from ..permissions import (
     can_manage_shares,
     course_permission,
     load_course,
+    visible_courses_filter,
 )
 
 bp = Blueprint("courses", __name__, url_prefix="/courses")
@@ -34,12 +35,10 @@ def index():
     )
     params = []
     conditions = []
-    if g.user["role"] not in ("admin", "kursadmin"):
-        conditions.append(
-            "(c.owner_id = ? OR EXISTS (SELECT 1 FROM course_shares s"
-            " WHERE s.course_id = c.id AND (s.user_id = ? OR s.user_id IS NULL)))"
-        )
-        params.extend([g.user["id"], g.user["id"]])
+    visibility_sql, visibility_params = visible_courses_filter()
+    if visibility_sql:
+        conditions.append(visibility_sql)
+        params.extend(visibility_params)
     if folder_id:
         conditions.append("c.folder_id = ?")
         params.append(folder_id)
