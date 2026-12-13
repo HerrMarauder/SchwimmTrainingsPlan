@@ -23,6 +23,40 @@
     <textarea name="description" rows="3">{{ course.description if course else '' }}</textarea>
   </label>
 
+  <fieldset class="settings-box">
+    <legend>Gegebenheiten des Kurses / Ortes</legend>
+    <div class="row-grid-3">
+      <label>Standard-Lerneinheit (Minuten)
+        <input type="number" name="le_minutes" min="1" step="1" value="{{ course.le_minutes if course and course.le_minutes else 45 }}">
+      </label>
+      <label>Bahnenlänge (Meter)
+        <input type="number" name="lane_length" min="0" step="0.01" value="{{ '%.2f' | format(course.lane_length) if course and course.lane_length is not none else '' }}" placeholder="z. B. 25.00">
+      </label>
+      <label>Anzahl Bahnen
+        <input type="number" name="lanes" min="0" step="1" value="{{ course.lanes if course and course.lanes is not none else '' }}">
+      </label>
+      <label>Teilnehmerzahl
+        <input type="number" name="participants" min="0" step="1" value="{{ course.participants if course and course.participants is not none else '' }}">
+      </label>
+      <label>Trainerzahl
+        <input type="number" name="trainers" min="0" step="1" value="{{ course.trainers if course and course.trainers is not none else '' }}">
+      </label>
+    </div>
+    <div class="row-grid-3">
+      <label>LE-Berechnung bevorzugt
+        <select name="le_preference">
+          <option value="both" {{ 'selected' if not course or course.le_preference == 'both' }}>Gerundet und exakt</option>
+          <option value="rounded" {{ 'selected' if course and course.le_preference == 'rounded' }}>Nur gerundet</option>
+          <option value="exact" {{ 'selected' if course and course.le_preference == 'exact' }}>Nur exakt</option>
+        </select>
+      </label>
+      <label>Rundungstoleranz (± %)
+        <input type="number" name="le_tolerance" min="0" max="100" step="1" value="{{ course.le_tolerance if course and course.le_tolerance is not none else 15 }}">
+      </label>
+    </div>
+    <p class="muted">Innerhalb des Toleranzbands wird auf die nächste ganze Lerneinheit gerundet (Standard ±​15​​%). Außerhalb des Bands wird nur der exakte Wert angezeigt.</p>
+  </fieldset>
+
   <div>
     <button class="btn btn-primary" type="submit">Speichern</button>
     <a class="btn" href="{{ url_for('courses.index') }}">Abbrechen</a>

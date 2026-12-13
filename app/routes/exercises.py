@@ -7,6 +7,13 @@ from ..helpers import set_exercise_tags, tags_for_exercise
 bp = Blueprint("exercises", __name__, url_prefix="/exercises")
 
 
+def _materials_for(db, exercise_id):
+    return db.execute(
+        "SELECT * FROM exercise_materials WHERE exercise_id = ? ORDER BY position, id",
+        (exercise_id,),
+    ).fetchall()
+
+
 @bp.route("/")
 @login_required
 def index():
@@ -14,6 +21,16 @@ def index():
     search = request.args.get("q", "").strip()
     category_id = request.args.get("category", type=int)
     tag = request.args.get("tag", "").strip()
+    tab = request.args.get("tab", "katalog")
+
+    unassigned = db.execute(
+        "SELECT MIN(pi.id) AS first_id, pi.title, pi.content, pi.location,"
+        " pi.media, pi.remarks, COUNT(*) AS cnt"
+        " FROM plan_items pi"
+        " WHERE pi.exercise_id IS NULL AND (pi.title != '' OR pi.content != '')"
+        " GROUP BY pi.title, pi.content, pi.location, pi.media, pi.remarks"
+        " ORDER BY pi.title COLLATE NOCASE"
+    ).fetchall()
 
     query = (
         "SELECT e.*, c.name AS category_name,"
@@ -57,6 +74,8 @@ def index():
         search=search,
         current_category=category_id,
         current_tag=tag,
+        tab=tab,
+        unassigned=unassigned,
     )
 
 
@@ -67,7 +86,27 @@ def create():
     if request.method == "POST":
         return _save(db, None)
     categories = db.execute("SELECT * FROM categories ORDER BY name").fetchall()
-    return render_template("exercise_form.html", exercise=None, categories=categories, tags="")
+    from_item = request.args.get("from_item", type=int)
+    prefill = None
+    if from_item:
+        row = db.execute(
+            "SELECT title, content, location, media, remarks, laps, distance_m"
+            " FROM plan_items WHERE id = ?",
+            (from_item,),
+        ).fetchone()
+        if row is not None:
+            prefill = {"title": row["title"], "content": row["content"],
+                       "location": row["location"], "media": row["media"],
+                       "remarks": row["remarks"], "laps": row["laps"],
+                       "distance_m": row["distance_m"], "category_id": None}
+    return render_template(
+        "exercise_form.html",
+        exercise=prefill,
+        categories=categories,
+        tags="",
+        materials=[],
+        from_item=from_item if prefill is not None else None,
+    )
 
 
 @bp.route("/<int:exercise_id>/edit", methods=["GET", "POST"])
@@ -85,7 +124,22 @@ def edit(exercise_id: int):
         exercise=exercise,
         categories=categories,
         tags=tags_for_exercise(db, exercise_id),
+        materials=_materials_for(db, exercise_id),
+        from_item=None,
     )
+
+
+def _parse_number(raw, integer=False):
+    raw = (raw or "").strip().replace(",", ".")
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    if value < 0:
+        return None
+    return int(round(value)) if integer else value
 
 
 def _save(db, exercise_id):
@@ -111,21 +165,51 @@ def _save(db, exercise_id):
         request.form.get("media", "").strip(),
         request.form.get("remarks", "").strip(),
         category_id,
+        _parse_number(request.form.get("laps"), integer=True),
+        _parse_number(request.form.get("distance_m")),
     )
     if exercise_id is None:
         cur = db.execute(
-            "INSERT INTO exercises (title, content, location, media, remarks, category_id, created_by)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO exercises (title, content, location, media, remarks,"
+            " category_id, laps, distance_m, created_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (*values, g.user["id"]),
         )
         exercise_id = cur.lastrowid
     else:
         db.execute(
             "UPDATE exercises SET title = ?, content = ?, location = ?, media = ?,"
-            " remarks = ?, category_id = ?, updated_at = datetime('now') WHERE id = ?",
+            " remarks = ?, category_id = ?, laps = ?, distance_m = ?,"
+            " updated_at = datetime('now') WHERE id = ?",
             (*values, exercise_id),
         )
+    db.execute("DELETE FROM exercise_materials WHERE exercise_id = ?", (exercise_id,))
+    position = 0
+    for i in range(1, 50):
+        name = request.form.get(f"mat_name_{i}", "").strip()
+        if not name:
+            continue
+        per_participant = _parse_number(request.form.get(f"mat_per_participant_{i}")) or 0
+        per_lane = _parse_number(request.form.get(f"mat_per_lane_{i}")) or 0
+        db.execute(
+            "INSERT INTO exercise_materials (exercise_id, name, per_participant, per_lane, position)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (exercise_id, name, per_participant, per_lane, position),
+        )
+        position += 1
     set_exercise_tags(db, exercise_id, request.form.get("tags", ""))
+
+    from_item = request.form.get("from_item", type=int)
+    if exercise_id and from_item and request.form.get("link_items"):
+        row = db.execute(
+            "SELECT title, content FROM plan_items WHERE id = ?", (from_item,)
+        ).fetchone()
+        if row is not None:
+            db.execute(
+                "UPDATE plan_items SET exercise_id = ?"
+                " WHERE exercise_id IS NULL AND title = ? AND content = ?",
+                (exercise_id, row["title"], row["content"]),
+            )
     db.commit()
     return redirect(url_for("exercises.index"))
 
@@ -144,13 +228,17 @@ def delete(exercise_id: int):
 def get_json(exercise_id: int):
     db = get_db()
     exercise = db.execute(
-        "SELECT id, title, content, location, media, remarks, category_id"
+        "SELECT id, title, content, location, media, remarks, category_id, laps, distance_m"
         " FROM exercises WHERE id = ?",
         (exercise_id,),
     ).fetchone()
     if exercise is None:
         return {"error": "not found"}, 404
-    return dict(exercise)
+    data = dict(exercise)
+    data["materials"] = [
+        dict(m) for m in _materials_for(db, exercise_id)
+    ]
+    return data
 
 
 @bp.route("/categories/new", methods=["POST"])

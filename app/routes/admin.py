@@ -4,6 +4,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 
 from ..auth import role_required
 from ..db import get_db
+from ..oidc import OIDC_SETTING_KEYS
 from ..themes import (
     THEMES,
     DEFAULT_THEME,
@@ -12,6 +13,8 @@ from ..themes import (
 )
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+ROLES = ("admin", "kursadmin", "trainer", "viewer")
 
 COLOR_RE = re.compile(r"^#[0-9a-f]{6}$")
 
@@ -53,6 +56,70 @@ def dashboard():
         ).fetchone()
     )
     return render_template("admin.html", stats=stats, oidc_configured=oidc)
+
+
+@bp.route("/oidc", methods=["GET", "POST"])
+@role_required("admin")
+def oidc_settings():
+    from ..oidc import get_config
+
+    db = get_db()
+    saved = False
+    if request.method == "POST":
+        role = request.form.get("default_role", "viewer")
+        if role not in ROLES:
+            role = "viewer"
+        values = {
+            "oidc_issuer": request.form.get("issuer", "").strip().rstrip("/"),
+            "oidc_client_id": request.form.get("client_id", "").strip(),
+            "oidc_redirect_uri": request.form.get("redirect_uri", "").strip(),
+            "oidc_scope": request.form.get("scope", "").strip(),
+            "oidc_default_role": role,
+            "oidc_autocreate": "1" if request.form.get("autocreate") else "0",
+        }
+        secret = request.form.get("client_secret", "")
+        if secret.strip():
+            values["oidc_client_secret"] = secret.strip()
+        old_issuer = get_config()["issuer"]
+        if values["oidc_issuer"] and values["oidc_issuer"] != old_issuer:
+            db.execute("DELETE FROM settings WHERE key = 'oidc_discovery'")
+        for key, value in values.items():
+            if value:
+                db.execute(
+                    "INSERT INTO settings (key, value) VALUES (?, ?)"
+                    " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (key, value),
+                )
+            else:
+                db.execute("DELETE FROM settings WHERE key = ?", (key,))
+        db.commit()
+        saved = True
+    cfg = get_config()
+    env = {
+        "issuer": cfg["issuer"] if not cfg["panel"]["oidc_issuer"] else "",
+        "client_id": cfg["client_id"] if not cfg["panel"]["oidc_client_id"] else "",
+        "client_secret": "gesetzt (Umgebung)" if (
+            cfg["client_secret"] and not cfg["panel"]["oidc_client_secret"]
+        ) else "",
+        "redirect_uri": cfg["redirect_uri"] if not cfg["panel"]["oidc_redirect_uri"] else "",
+        "scope": cfg["scope"] if not cfg["panel"]["oidc_scope"] else "",
+    }
+    return render_template(
+        "admin_oidc.html",
+        cfg=cfg,
+        env=env,
+        env_keys={
+            "issuer": "OIDC_ISSUER",
+            "client_id": "OIDC_CLIENT_ID",
+            "client_secret": "OIDC_CLIENT_SECRET",
+            "redirect_uri": "OIDC_REDIRECT_URI",
+            "scope": "OIDC_SCOPE",
+        },
+        roles=ROLES,
+        saved=saved,
+        enabled=cfg["enabled"],
+        setting_keys=OIDC_SETTING_KEYS,
+    )
 
 
 @bp.route("/darstellung", methods=["GET", "POST"])

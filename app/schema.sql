@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS courses (
     description TEXT NOT NULL DEFAULT '',
     folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
     weekday TEXT NOT NULL DEFAULT '',
+    le_minutes INTEGER NOT NULL DEFAULT 45,
+    lane_length REAL,
+    lanes INTEGER,
+    participants INTEGER,
+    trainers INTEGER,
+    le_preference TEXT NOT NULL DEFAULT 'both' CHECK (le_preference IN ('rounded', 'exact', 'both')),
+    le_tolerance REAL NOT NULL DEFAULT 15,
     created_by INTEGER REFERENCES users(id),
     owner_id INTEGER REFERENCES users(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -80,11 +87,23 @@ CREATE TABLE IF NOT EXISTS exercises (
     media TEXT NOT NULL DEFAULT '',
     remarks TEXT NOT NULL DEFAULT '',
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    laps INTEGER,
+    distance_m REAL,
     created_by INTEGER REFERENCES users(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_exercises_category ON exercises(category_id);
+
+CREATE TABLE IF NOT EXISTS exercise_materials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    per_participant REAL NOT NULL DEFAULT 0,
+    per_lane REAL NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_exercise_materials_ex ON exercise_materials(exercise_id);
 
 CREATE TABLE IF NOT EXISTS tags (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -123,6 +142,8 @@ CREATE TABLE IF NOT EXISTS plan_items (
     exercise_id INTEGER REFERENCES exercises(id) ON DELETE SET NULL,
     position INTEGER NOT NULL DEFAULT 0,
     duration_minutes INTEGER NOT NULL DEFAULT 0,
+    laps INTEGER,
+    distance_m REAL,
     title TEXT NOT NULL DEFAULT '',
     content TEXT NOT NULL DEFAULT '',
     location TEXT NOT NULL DEFAULT '',

@@ -19,6 +19,54 @@
   <label>Bemerkungen
     <textarea name="remarks" rows="2">{{ exercise.remarks if exercise else '' }}</textarea>
   </label>
+
+  <fieldset class="settings-box">
+    <legend>Bahnen &amp; Strecke (Hinweiswerte für Pläne)</legend>
+    <div class="row-grid-3">
+      <label>Standard-Bahnen
+        <input type="number" name="laps" min="0" step="1" value="{{ exercise.laps if exercise and exercise.laps is not none else '' }}" placeholder="z. B. 4">
+      </label>
+      <label>Standard-Strecke (Meter)
+        <input type="number" name="distance_m" min="0" step="0.01" value="{{ '%.2f' | format(exercise.distance_m) if exercise and exercise.distance_m is not none else '' }}" placeholder="z. B. 100.00">
+      </label>
+    </div>
+    <p class="muted">Werden eine Übung in einen Plan übernommen, können Bahnen oder Strecke dort angepasst werden – das jeweils andere Feld wird anhand der Bahnenlänge des Kurses berechnet.</p>
+  </fieldset>
+
+  <fieldset class="settings-box">
+    <legend>Materialanforderungen</legend>
+    <p class="muted">Pro Position: Materialname und Menge pro Teilnehmer und/oder pro Bahn. Im Trainingsplan wird der Gesamtbedarf aus den Kursdaten berechnet.</p>
+    <div class="table-wrap">
+    <table class="data-table material-table">
+      <thead><tr><th>Material</th><th>Menge pro Teilnehmer</th><th>Menge pro Bahn</th></tr></thead>
+      <tbody>
+      {% for m in materials %}
+      <tr>
+        <td><input name="mat_name_{{ loop.index }}" value="{{ m.name }}"></td>
+        <td><input type="number" name="mat_per_participant_{{ loop.index }}" min="0" step="0.5" value="{{ m.per_participant if m.per_participant else '' }}"></td>
+        <td><input type="number" name="mat_per_lane_{{ loop.index }}" min="0" step="0.5" value="{{ m.per_lane if m.per_lane else '' }}"></td>
+      </tr>
+      {% endfor %}
+      {% for i in range(materials | length + 1, materials | length + 5) %}
+      <tr>
+        <td><input name="mat_name_{{ i }}" placeholder="z. B. Schwimmbrett"></td>
+        <td><input type="number" name="mat_per_participant_{{ i }}" min="0" step="0.5" placeholder="z. B. 1"></td>
+        <td><input type="number" name="mat_per_lane_{{ i }}" min="0" step="0.5"></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </fieldset>
+
+  {% if from_item %}
+  <input type="hidden" name="from_item" value="{{ from_item }}">
+  <label class="inline-label">
+    <input type="checkbox" name="link_items" checked>
+    Zugehörige Planzeilen (gleicher Titel/Inhalt) mit dieser Übung verknüpfen
+  </label>
+  {% endif %}
+
   <label>Kategorie
     <select name="category_id">
       <option value="">— keine —</option>

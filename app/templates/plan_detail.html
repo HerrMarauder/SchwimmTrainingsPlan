@@ -18,9 +18,32 @@
 </div>
 <p class="muted">
   Übungseinheit: Nr. {{ plan_number }} · Gesamtdauer: {{ total }} Minuten
+  · Lerneinheiten ({{ course.le_minutes }} min): {{ le_exact }} LE exakt
+  {% if le_rounded is not none %}· {{ le_rounded }} LE gerundet (±{{ course.le_tolerance | round | int }} %){% else %}· außerhalb Rundungstoleranz (±{{ course.le_tolerance | round | int }} %){% endif %}
   {% if plan.theme %} · Thema: {{ plan.theme }}{% endif %}
   {% if plan.plan_date %} · {{ plan.plan_date }}{% endif %}
 </p>
+
+{% if material_requirements %}
+<section class="card settings-box">
+  <h2>Materialbedarf</h2>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Material</th><th>Gesamtmenge</th><th>Berechnung</th></tr></thead>
+    <tbody>
+    {% for m in material_requirements %}
+      <tr>
+        <td>{{ m.name }}</td>
+        <td>{{ m.needed_str }}</td>
+        <td class="muted">{{ m.basis or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Basis: Kurs mit {{ course.participants or 0 }} Teilnehmern und {{ course.lanes or 0 }} Bahnen.</p>
+</section>
+{% endif %}
 
 <div class="table-wrap">
   <table class="plan-table">

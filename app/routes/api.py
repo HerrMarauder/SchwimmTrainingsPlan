@@ -17,6 +17,8 @@ ITEM_FIELD_COLS = {
     "media": "media",
     "remarks": "remarks",
     "duration": "duration_minutes",
+    "laps": "laps",
+    "distance": "distance_m",
     "exercise": "exercise_id",
 }
 
@@ -69,6 +71,18 @@ def sync_plan(plan_id: int):
         return {"ok": False, "error": "Ungültige Daten."}, 400
 
     stats = {"applied": 0, "added": 0, "deleted": 0, "conflicts": 0, "errors": 0}
+
+    def _differs(current, base, col):
+        current = "" if current is None else str(current)
+        base = "" if base is None else str(base)
+        if current == base:
+            return False
+        if col in ("duration_minutes", "laps", "distance_m"):
+            try:
+                return abs(float(current or 0) - float(base or 0)) >= 1e-9
+            except (TypeError, ValueError):
+                return True
+        return True
 
     meta = ops.get("meta") or {}
     updates = {}
@@ -126,12 +140,8 @@ def sync_plan(plan_id: int):
             if col is None or not isinstance(payload, dict):
                 continue
             current = row[col]
-            if col == "exercise_id":
-                current = "" if current is None else str(current)
-            else:
-                current = "" if current is None else str(current)
             base = str(payload.get("base") or "")
-            if current != base:
+            if _differs(current, base, col):
                 stats["conflicts"] += 1
             value = payload.get("value")
             if col == "duration_minutes":
@@ -139,6 +149,18 @@ def sync_plan(plan_id: int):
                     value = int(value or 0)
                 except (TypeError, ValueError):
                     value = 0
+            elif col == "laps":
+                try:
+                    raw = str(value or "").strip().replace(",", ".")
+                    value = int(float(raw)) if raw else None
+                except (TypeError, ValueError):
+                    value = None
+            elif col == "distance_m":
+                try:
+                    raw = str(value or "").strip().replace(",", ".")
+                    value = float(raw) if raw else None
+                except (TypeError, ValueError):
+                    value = None
             elif col == "exercise_id":
                 value = int(value) if str(value or "").strip().isdigit() else None
             else:
@@ -168,6 +190,16 @@ def sync_plan(plan_id: int):
             duration = int(op.get("duration") or 0)
         except (TypeError, ValueError):
             duration = 0
+        laps_raw = str(op.get("laps") or "").strip().replace(",", ".")
+        try:
+            laps = int(float(laps_raw)) if laps_raw else None
+        except (TypeError, ValueError):
+            laps = None
+        distance_raw = str(op.get("distance") or "").strip().replace(",", ".")
+        try:
+            distance = float(distance_raw) if distance_raw else None
+        except (TypeError, ValueError):
+            distance = None
         nxt = db.execute(
             "SELECT COALESCE(MAX(position), -1) + 1 AS p FROM plan_items"
             " WHERE plan_id = ?",
@@ -175,13 +207,16 @@ def sync_plan(plan_id: int):
         ).fetchone()["p"]
         db.execute(
             "INSERT INTO plan_items (plan_id, exercise_id, position,"
-            " duration_minutes, title, content, location, media, remarks)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " duration_minutes, laps, distance_m, title, content, location,"
+            " media, remarks)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 plan_id,
                 exercise_id,
                 nxt,
                 duration,
+                laps,
+                distance,
                 title,
                 content,
                 str(op.get("location") or ""),

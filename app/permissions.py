@@ -1,4 +1,4 @@
-from flask import g
+from flask import g, render_template
 
 PERM_NONE = "none"
 PERM_VIEW = "view"
@@ -58,6 +58,18 @@ def can_manage_shares(course, user=None) -> bool:
     )
 
 
+def _error_page(title: str, message: str, status: int):
+    return render_template("error.html", title=title, message=message), status
+
+
+def _not_found(message: str):
+    return _error_page("Nicht gefunden", message, 404)
+
+
+def _forbidden(message: str):
+    return _error_page("Zugriff verweigert", message, 403)
+
+
 def load_course(db, course_id, minimum: str = PERM_VIEW):
     course = db.execute(
         "SELECT c.*, f.name AS folder_name, u.username AS owner_name"
@@ -68,9 +80,9 @@ def load_course(db, course_id, minimum: str = PERM_VIEW):
         (course_id,),
     ).fetchone()
     if course is None:
-        return None, ("Kurs nicht gefunden.", 404)
+        return None, _not_found("Kurs nicht gefunden.")
     if not at_least(course_permission(db, course), minimum):
-        return None, ("Keine Berechtigung für diesen Kurs.", 403)
+        return None, _forbidden("Du hast keine Berechtigung, diesen Kurs zu öffnen.")
     return course, None
 
 
@@ -82,10 +94,10 @@ def load_plan(db, plan_id, minimum: str = PERM_VIEW):
         (plan_id,),
     ).fetchone()
     if plan is None:
-        return None, ("Plan nicht gefunden.", 404)
+        return None, _not_found("Plan nicht gefunden.")
     course = db.execute(
         "SELECT id, owner_id FROM courses WHERE id = ?", (plan["course_id"],)
     ).fetchone()
     if not at_least(course_permission(db, course), minimum):
-        return None, ("Keine Berechtigung für diesen Plan.", 403)
+        return None, _forbidden("Du hast keine Berechtigung, diesen Plan zu öffnen.")
     return plan, None

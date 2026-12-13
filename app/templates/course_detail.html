@@ -28,20 +28,46 @@
 {% if course.description %}<p>{{ course.description }}</p>{% endif %}
 {% if course.weekday %}<p class="muted">{{ course.weekday }}</p>{% endif %}
 
-<section>
-  <h2>Gesamtplan – Lerneinheiten</h2>
-  <p class="muted">Jede Lerneinheit ist ein Trainingsplan: Thema und Zeitumfang ergeben sich aus dem Plan (bzw. dessen Übungseinträgen).</p>
+<section class="card settings-box">
+  <h2>Gegebenheiten</h2>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Nr.</th><th>Thema</th><th>Datum</th><th>Zeitumfang</th><th></th></tr></thead>
+    <tbody>
+      <tr><th>Standard-Lerneinheit</th><td>{{ course.le_minutes }} Minuten</td></tr>
+      <tr><th>Bahnenlänge</th><td>{% if course.lane_length %}{{ '%.2f' | format(course.lane_length) | replace('.', ',') }} m{% else %}— nicht gesetzt{% endif %}</td></tr>
+      <tr><th>Anzahl Bahnen</th><td>{{ course.lanes if course.lanes else '—' }}</td></tr>
+      <tr><th>Teilnehmerzahl</th><td>{{ course.participants if course.participants else '—' }}</td></tr>
+      <tr><th>Trainerzahl</th><td>{{ course.trainers if course.trainers else '—' }}</td></tr>
+      <tr><th>LE-Berechnung</th><td>{{ {'rounded':'nur gerundet','exact':'nur exakt','both':'gerundet und exakt'}[course.le_preference] }} · Toleranz ±{{ course.le_tolerance | round | int }} %</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Gesamtplan – Lerneinheiten</h2>
+  <p class="muted">Jede Lerneinheit ist ein Trainingsplan: Thema und Zeitumfang ergeben sich aus dem Plan (bzw. dessen Übungseinträgen).{% if can_edit %} Pläne können per Drag &amp; Drop verschoben werden.{% endif %}</p>
+  <div class="table-wrap">
+  <table class="data-table" id="plan-order-table" {% if can_edit %}data-reorder-url="{{ url_for('plans.reorder', course_id=course.id) }}"{% endif %}>
+    <thead><tr><th>Nr.</th><th>Thema</th><th>Datum</th><th>Zeitumfang</th>
+      {% if course.le_preference in ('both', 'rounded') %}<th>LE gerundet</th>{% endif %}
+      {% if course.le_preference in ('both', 'exact') %}<th>LE exakt</th>{% endif %}
+      <th></th></tr></thead>
     <tbody>
     {% for plan in plans %}
-      <tr>
+      {% set le = le_plans[loop.index0] %}
+      <tr {% if can_edit %}draggable="true" data-plan-id="{{ plan.id }}"{% endif %}>
         <td>{{ loop.index }}</td>
         <td><a href="{{ url_for('plans.detail', plan_id=plan.id) }}"><strong>{{ plan.theme or plan.title }}</strong></a>
             {% if plan.theme and plan.title != plan.theme %}<div class="muted">{{ plan.title }}</div>{% endif %}</td>
         <td>{{ plan.plan_date or '—' }}</td>
-        <td>{{ plan.item_minutes or plan.total_duration or 0 }} Min.</td>
+        <td>{{ le.minutes }} Min.</td>
+        {% if course.le_preference in ('both', 'rounded') %}
+        <td>{% if le.rounded is not none %}{{ le.rounded }} LE{% else %}<span class="muted" title="Außerhalb der Toleranz von ±{{ course.le_tolerance | round | int }} %">außerhalb Toleranz</span>{% endif %}</td>
+        {% endif %}
+        {% if course.le_preference in ('both', 'exact') %}
+        <td>{{ le.exact }} LE</td>
+        {% endif %}
         <td class="actions">
           <a class="btn btn-small" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF</a>
           <a class="btn btn-small" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX</a>
@@ -56,13 +82,17 @@
         </td>
       </tr>
     {% else %}
-      <tr><td colspan="5" class="muted">Noch keine Trainingspläne / Lerneinheiten.</td></tr>
+      <tr><td colspan="7" class="muted">Noch keine Trainingspläne / Lerneinheiten.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
   {% if plans %}
-  <p class="muted">Summe: {{ plans | sum(attribute='item_minutes') }} Minuten in {{ plans | length }} Lerneinheiten</p>
+  <p class="muted">
+    Summe: {{ total_minutes }} Minuten in {{ plans | length }} Lerneinheiten
+    {% if course.le_preference in ('both', 'rounded') %} · gesamt gerundet: {% if le_total.rounded is not none %}{{ le_total.rounded }} LE{% else %}außerhalb Toleranz{% endif %}{% endif %}
+    {% if course.le_preference in ('both', 'exact') %} · gesamt exakt: {{ le_total.exact }} LE{% endif %}
+  </p>
   {% endif %}
 </section>
 

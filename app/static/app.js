@@ -52,6 +52,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  const laneLength = parseFloat((form && form.dataset.laneLength) || "");
+  if (laneLength && laneLength > 0) {
+    rowsContainer.addEventListener("input", (e) => {
+      const t = e.target;
+      const m = (t.name || "").match(/^item_(laps|distance)_(\d+)$/);
+      if (!m) return;
+      const group = t.closest(".row-group");
+      if (!group) return;
+      const lapsInput = group.querySelector('input[name^="item_laps_"]');
+      const distInput = group.querySelector('input[name^="item_distance_"]');
+      if (m[1] === "laps") {
+        const laps = parseFloat(t.value);
+        distInput.value = isNaN(laps) ? "" : (laps * laneLength).toFixed(2);
+      } else {
+        const dist = parseFloat(t.value);
+        lapsInput.value = isNaN(dist) ? "" : String(Math.round(dist / laneLength));
+      }
+    });
+  }
+
   const exSelect = document.querySelector("[data-exercise-select]");
   const insertBtn = document.querySelector("[data-insert-from-exercise]");
   if (exSelect && insertBtn) {
@@ -70,6 +90,10 @@ document.addEventListener("DOMContentLoaded", () => {
           last.querySelector('input[name^="item_location_"]').value = ex.location;
           last.querySelector('input[name^="item_media_"]').value = ex.media;
           last.querySelector('input[name^="item_remarks_"]').value = ex.remarks;
+          const lapsInput = last.querySelector('input[name^="item_laps_"]');
+          if (lapsInput && ex.laps !== null && ex.laps !== undefined) lapsInput.value = ex.laps;
+          const distInput = last.querySelector('input[name^="item_distance_"]');
+          if (distInput && ex.distance_m !== null && ex.distance_m !== undefined) distInput.value = ex.distance_m;
           const sel = last.querySelector('select[name^="item_exercise_"]');
           if (sel) sel.value = ex.id;
           renumber();
@@ -81,7 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // ---------- Offline-Bearbeitung, Merging & Synchronisierung ----------
 const QUEUE_KEY = "sp-offline-queue";
-const ROW_FIELDS = ["duration", "title", "content", "location", "media", "remarks", "exercise"];
+const ROW_FIELDS = ["duration", "title", "content", "location", "media", "remarks", "laps", "distance", "exercise"];
 const SCALAR_FIELDS = ["title", "theme", "plan_date", "tags"];
 
 function loadQueue() {
@@ -417,4 +441,55 @@ document.addEventListener("DOMContentLoaded", () => {
     if (loadQueue().length && navigator.onLine) syncQueue();
   });
   updateBanner();
+});
+
+// ---------- Trainingspläne im Kurs per Drag & Drop sortieren ----------
+document.addEventListener("DOMContentLoaded", () => {
+  const table = document.getElementById("plan-order-table");
+  if (!table || !table.dataset.reorderUrl) return;
+  const tbody = table.querySelector("tbody");
+  if (!tbody) return;
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  const csrf = meta ? meta.content : "";
+  let dragged = null;
+
+  function persist() {
+    const order = Array.from(tbody.querySelectorAll("tr[data-plan-id]")).map(
+      (tr) => parseInt(tr.dataset.planId, 10)
+    );
+    fetch(table.dataset.reorderUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ order: order }),
+    })
+      .then((r) => {
+        if (r.ok) location.reload();
+        else alert("Sortierung konnte nicht gespeichert werden.");
+      })
+      .catch(() => alert("Sortierung konnte nicht gespeichert werden."));
+  }
+
+  tbody.addEventListener("dragstart", (e) => {
+    const tr = e.target.closest("tr[data-plan-id]");
+    if (!tr) return;
+    dragged = tr;
+    tr.classList.add("dragging");
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  });
+  tbody.addEventListener("dragend", () => {
+    if (dragged) {
+      dragged.classList.remove("dragging");
+      dragged = null;
+      persist();
+    }
+  });
+  tbody.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    if (!dragged) return;
+    const over = e.target.closest("tr[data-plan-id]");
+    if (!over || over === dragged) return;
+    const rect = over.getBoundingClientRect();
+    const after = e.clientY > rect.top + rect.height / 2;
+    tbody.insertBefore(dragged, after ? over.nextSibling : over);
+  });
 });

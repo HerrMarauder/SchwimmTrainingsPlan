@@ -8,6 +8,40 @@
   {% endif %}
 </div>
 
+<div class="tabbar">
+  <a class="tab {{ 'active' if tab != 'offen' }}" href="{{ url_for('exercises.index') }}">Katalog</a>
+  <a class="tab {{ 'active' if tab == 'offen' }}" href="{{ url_for('exercises.index', tab='offen') }}">Nicht katalogisiert ({{ unassigned | length }})</a>
+</div>
+
+{% if tab == 'offen' %}
+<section>
+  <p class="muted">Übungen, die direkt in einem Trainingsplan erstellt wurden (ohne Katalogverknüpfung). Hier kannst du sie einordnen und in den Katalog übernehmen.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Übung</th><th>Ort</th><th>Medien / Hilfsmittel</th><th>Vorkommen</th><th></th></tr></thead>
+    <tbody>
+    {% for u in unassigned %}
+      <tr>
+        <td><strong>{{ u.title or '(ohne Titel)' }}</strong>
+          {% if u.content %}<div class="muted clamp">{{ u.content }}</div>{% endif %}</td>
+        <td>{{ u.location or '—' }}</td>
+        <td>{{ u.media or '—' }}</td>
+        <td>{{ u.cnt }}×</td>
+        <td class="actions">
+          {% if g.user.role != 'viewer' %}
+          <a class="btn btn-small btn-primary" href="{{ url_for('exercises.create', from_item=u.first_id) }}">In Katalog übernehmen</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">Alle Planübungen sind katalogisiert.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+
 <form class="searchbar" method="get">
   <input type="search" name="q" placeholder="Übungen suchen…" value="{{ search }}">
   {% if current_category %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
@@ -70,4 +104,5 @@
   </div>
   </section>
 </div>
+{% endif %}
 {% endblock %}

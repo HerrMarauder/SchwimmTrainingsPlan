@@ -8,6 +8,10 @@
   <input name="item_location_{{ i }}" placeholder="Ort" value="{{ item.location if item is defined and item else '' }}">
   <input name="item_media_{{ i }}" placeholder="Medien / Hilfsmittel" value="{{ item.media if item is defined and item else '' }}">
   <input name="item_remarks_{{ i }}" placeholder="Bemerkungen" value="{{ item.remarks if item is defined and item else '' }}">
+  <input type="number" name="item_laps_{{ i }}" min="0" step="1" placeholder="Bahnen" title="Bahnen (wird mit Bahnenlänge des Kurses zur Strecke gerechnet)"
+         value="{{ item.laps if item is defined and item and item.laps is not none else '' }}">
+  <input type="number" name="item_distance_{{ i }}" min="0" step="0.01" placeholder="Strecke m" title="Strecke in Metern (Bahnanzahl wird daraus berechnet)"
+         value="{{ '%.2f' | format(item.distance_m) if item is defined and item and item.distance_m is not none else '' }}">
   <select name="item_exercise_{{ i }}" title="Verknüpfte Übung aus dem Katalog">
     <option value="">— keine —</option>
     {% for ex in exercises %}

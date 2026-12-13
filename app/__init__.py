@@ -106,7 +106,16 @@ def _before_request():
 
         if g.get("user") is not None:
             if not check_csrf():
-                return "Ungültiges oder fehlendes CSRF-Token.", 403
+                from flask import render_template
+
+                return (
+                    render_template(
+                        "error.html",
+                        title="Zugriff verweigert",
+                        message="Ungültiges oder fehlendes CSRF-Token.",
+                    ),
+                    403,
+                )
     return None
 
 

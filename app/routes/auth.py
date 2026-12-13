@@ -45,7 +45,7 @@ def login():
             return resp
         error = "Benutzername oder Passwort falsch."
     return render_template(
-        "login.html", error=error, oidc_enabled=current_app.config["OIDC_ENABLED"]
+        "login.html", error=error, oidc_enabled=oidc.get_config()["enabled"]
     )
 
 
@@ -68,7 +68,7 @@ def _safe_next() -> str:
 
 @bp.route("/oidc/login")
 def oidc_login():
-    if not current_app.config["OIDC_ENABLED"]:
+    if not oidc.get_config()["enabled"]:
         return redirect(url_for("auth.login"))
     state = secrets.token_urlsafe(24)
     nonce = secrets.token_urlsafe(24)
@@ -96,7 +96,7 @@ def oidc_login():
 
 @bp.route("/oidc/callback")
 def oidc_callback():
-    if not current_app.config["OIDC_ENABLED"]:
+    if not oidc.get_config()["enabled"]:
         return redirect(url_for("auth.login"))
     code = request.args.get("code", "")
     state = request.args.get("state", "")
@@ -121,17 +121,24 @@ def oidc_callback():
     if not sub:
         return render_template("login.html", error="OIDC: sub fehlt.", oidc_enabled=True)
 
+    cfg = oidc.get_config()
     user = db.execute("SELECT * FROM users WHERE oidc_sub = ?", (sub,)).fetchone()
     username = (
         userinfo.get("preferred_username")
         or userinfo.get("email")
         or f"oidc-{sub[:12]}"
     )
-    role = current_app.config["OIDC_DEFAULT_ROLE"]
+    role = cfg["default_role"]
     if sub in current_app.config["OIDC_ADMIN_SUBJECTS"]:
         role = "admin"
 
     if user is None:
+        if not cfg["autocreate"]:
+            return render_template(
+                "login.html",
+                error="Für diesen OIDC-Account existiert kein Benutzerkonto. Bitte wende dich an einen Administrator.",
+                oidc_enabled=True,
+            )
         cur = db.execute(
             "INSERT INTO users (username, name, email, role, auth_source, oidc_sub)"
             " VALUES (?, ?, ?, ?, 'oidc', ?)",

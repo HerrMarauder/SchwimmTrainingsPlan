@@ -104,3 +104,32 @@ def breadcrumb(db, folder_id: int | None):
 
 def current_user():
     return g.get("user")
+
+
+def le_exact(minutes: float, le_minutes: float) -> float | None:
+    if le_minutes and le_minutes > 0 and minutes and minutes > 0:
+        return minutes / le_minutes
+    return None
+
+
+def le_rounded(minutes: float, le_minutes: float, tolerance_pct: float) -> int | None:
+    exact = le_exact(minutes, le_minutes)
+    if exact is None:
+        return None
+    nearest = round(exact)
+    deviation = abs(minutes - nearest * le_minutes) / le_minutes * 100
+    return nearest if deviation <= (tolerance_pct or 0) else None
+
+
+def le_deviation_pct(minutes: float, le_minutes: float) -> float | None:
+    exact = le_exact(minutes, le_minutes)
+    if exact is None:
+        return None
+    nearest = round(exact)
+    return abs(minutes - nearest * le_minutes) / le_minutes * 100
+
+
+def format_le(value: float | None) -> str:
+    if value is None:
+        return "\u2014"
+    return f"{value:.2f}".replace(".", ",")

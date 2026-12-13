@@ -4,7 +4,14 @@ from ..auth import login_required
 from ..db import get_db
 from ..exports.pdf import render_course_pdf, render_plan_pdf
 from ..exports.xlsx import render_course_xlsx, render_plan_xlsx
-from ..helpers import set_plan_tags, tags_for_plan
+from ..helpers import (
+    format_le,
+    le_deviation_pct,
+    le_exact,
+    le_rounded,
+    set_plan_tags,
+    tags_for_plan,
+)
 from ..permissions import (
     PERM_EDIT,
     PERM_OWNER,
@@ -49,12 +56,53 @@ def detail(plan_id: int):
     ).fetchall()
     total = sum(i["duration_minutes"] for i in items)
     course = db.execute(
-        "SELECT id, owner_id FROM courses WHERE id = ?", (plan["course_id"],)
+        "SELECT * FROM courses WHERE id = ?", (plan["course_id"],)
     ).fetchone()
     can_edit = course_permission(db, course) in (PERM_EDIT, PERM_OWNER)
+
+    le_exact_val = le_exact(total, course["le_minutes"])
+    le_rounded_val = le_rounded(total, course["le_minutes"], course["le_tolerance"])
+    material_rows = db.execute(
+        "SELECT m.name, m.per_participant, m.per_lane"
+        " FROM plan_items i"
+        " JOIN exercise_materials m ON m.exercise_id = i.exercise_id"
+        " WHERE i.plan_id = ?",
+        (plan_id,),
+    ).fetchall()
+    materials = {}
+    for m in material_rows:
+        entry = materials.setdefault(m["name"], {"per_participant": 0.0, "per_lane": 0.0})
+        entry["per_participant"] += m["per_participant"] or 0
+        entry["per_lane"] += m["per_lane"] or 0
+    material_requirements = []
+    for name in sorted(materials):
+        entry = materials[name]
+        needed = 0.0
+        if course["participants"]:
+            needed += entry["per_participant"] * course["participants"]
+        if course["lanes"]:
+            needed += entry["per_lane"] * course["lanes"]
+        detail_parts = []
+        if course["participants"]:
+            detail_parts.append(f"{entry['per_participant']:g} × {course['participants']} TN")
+        if course["lanes"]:
+            detail_parts.append(f"{entry['per_lane']:g} × {course['lanes']} Bahnen")
+        needed = round(needed, 2)
+        material_requirements.append({
+            "name": name,
+            "needed": int(needed) if needed == int(needed) else needed,
+            "needed_str": f"{needed:g}".replace(".", ","),
+            "basis": ", ".join(detail_parts),
+        })
+
     return render_template(
         "plan_detail.html", plan=plan, items=items, total=total,
         plan_number=_plan_number(db, plan), can_edit=can_edit,
+        course=course,
+        le_exact=format_le(le_exact_val),
+        le_rounded=le_rounded_val,
+        le_deviation=le_deviation_pct(total, course["le_minutes"]),
+        material_requirements=material_requirements,
     )
 
 
@@ -74,9 +122,13 @@ def edit(plan_id: int):
     exercises = db.execute(
         "SELECT id, title FROM exercises ORDER BY title COLLATE NOCASE"
     ).fetchall()
+    course_row = db.execute(
+        "SELECT id, title, lane_length FROM courses WHERE id = ?",
+        (plan["course_id"],),
+    ).fetchone()
     return render_template(
         "plan_form.html",
-        course={"id": plan["course_id"], "title": ""},
+        course=course_row,
         plan=plan,
         items=items,
         exercises=exercises,
@@ -85,6 +137,27 @@ def edit(plan_id: int):
 
 
 def _save_plan(db, course_id, plan_id):
+    course = db.execute(
+        "SELECT lane_length FROM courses WHERE id = ?", (course_id,)
+    ).fetchone()
+    lane_length = course["lane_length"] if course else None
+
+    def _laps_distance(i):
+        laps_raw = request.form.get(f"item_laps_{i}", "").strip().replace(",", ".")
+        distance_raw = request.form.get(f"item_distance_{i}", "").strip().replace(",", ".")
+        laps = int(float(laps_raw)) if laps_raw.replace(".", "", 1).isdigit() and float(laps_raw) >= 0 else None
+        try:
+            distance = float(distance_raw) if distance_raw else None
+            if distance is not None and distance < 0:
+                distance = None
+        except ValueError:
+            distance = None
+        if lane_length and laps is not None and distance is None:
+            distance = round(laps * lane_length, 2)
+        elif lane_length and distance is not None and laps is None:
+            laps = round(distance / lane_length)
+        return laps, distance
+
     title = request.form.get("title", "").strip()
     if not title:
         return "Titel erforderlich.", 400
@@ -120,15 +193,18 @@ def _save_plan(db, course_id, plan_id):
         except ValueError:
             duration = 0
         exercise_id = request.form.get(f"item_exercise_{i}") or None
+        laps, distance = _laps_distance(i)
         db.execute(
             "INSERT INTO plan_items (plan_id, exercise_id, position, duration_minutes,"
-            " title, content, location, media, remarks)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " laps, distance_m, title, content, location, media, remarks)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 plan_id,
                 exercise_id,
                 position,
                 duration,
+                laps,
+                distance,
                 title_i,
                 content,
                 request.form.get(f"item_location_{i}", "").strip(),
@@ -152,6 +228,36 @@ def delete(plan_id: int):
     db.execute("DELETE FROM training_plans WHERE id = ?", (plan_id,))
     db.commit()
     return redirect(url_for("courses.detail", course_id=plan["course_id"]))
+
+
+@bp.route("/courses/<int:course_id>/plans/reorder", methods=["POST"])
+@login_required
+def reorder(course_id: int):
+    db = get_db()
+    course, error = load_course(db, course_id, PERM_EDIT)
+    if error:
+        return error
+    order = request.get_json(silent=True) or {}
+    ids = order.get("order") or []
+    if not isinstance(ids, list):
+        return {"ok": False, "error": "Ungültige Daten."}, 400
+    known = {
+        row["id"]
+        for row in db.execute(
+            "SELECT id FROM training_plans WHERE course_id = ?", (course_id,)
+        ).fetchall()
+    }
+    position = 0
+    for plan_id in ids:
+        if isinstance(plan_id, int) and plan_id in known:
+            db.execute(
+                "UPDATE training_plans SET position = ?, updated_at = datetime('now')"
+                " WHERE id = ? AND course_id = ?",
+                (position, plan_id, course_id),
+            )
+            position += 1
+    db.commit()
+    return {"ok": True, "updated": position}
 
 
 def _plan_number(db, plan) -> int:

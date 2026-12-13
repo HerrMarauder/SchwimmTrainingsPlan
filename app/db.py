@@ -39,7 +39,21 @@ def init_db(app):
         _ensure_column(conn, "users", "color_scheme", "TEXT NOT NULL DEFAULT ''")
         _migrate_users_role(conn)
         _ensure_column(conn, "courses", "owner_id", "INTEGER REFERENCES users(id)")
+        for col, ddl in (
+            ("le_minutes", "INTEGER NOT NULL DEFAULT 45"),
+            ("lane_length", "REAL"),
+            ("lanes", "INTEGER"),
+            ("participants", "INTEGER"),
+            ("trainers", "INTEGER"),
+            ("le_preference", "TEXT NOT NULL DEFAULT 'both'"),
+            ("le_tolerance", "REAL NOT NULL DEFAULT 15"),
+        ):
+            _ensure_column(conn, "courses", col, ddl)
         _backfill_course_owner(conn)
+        _ensure_column(conn, "exercises", "laps", "INTEGER")
+        _ensure_column(conn, "exercises", "distance_m", "REAL")
+        _ensure_column(conn, "plan_items", "laps", "INTEGER")
+        _ensure_column(conn, "plan_items", "distance_m", "REAL")
         _migrate_units_to_plans(conn)
         conn.commit()
     finally:

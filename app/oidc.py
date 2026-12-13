@@ -1,13 +1,62 @@
 import base64
 import hashlib
 import json
+import os
 import secrets
 import urllib.parse
 import urllib.request
 
-from flask import current_app
+from flask import current_app, request
 
 from .db import get_db
+
+OIDC_SETTING_KEYS = (
+    "oidc_issuer",
+    "oidc_client_id",
+    "oidc_client_secret",
+    "oidc_redirect_uri",
+    "oidc_scope",
+    "oidc_default_role",
+    "oidc_autocreate",
+)
+
+
+def get_config() -> dict:
+    cfg = current_app.config
+    db = get_db()
+    placeholders = ",".join("?" for _ in OIDC_SETTING_KEYS)
+    saved = {
+        row["key"]: row["value"]
+        for row in db.execute(
+            f"SELECT key, value FROM settings WHERE key IN ({placeholders})",
+            OIDC_SETTING_KEYS,
+        ).fetchall()
+    }
+
+    def resolve(key: str, env_value: str) -> str:
+        return (saved.get(key) or env_value or "").strip()
+
+    issuer = resolve("oidc_issuer", cfg["OIDC_ISSUER"]).rstrip("/")
+    client_id = resolve("oidc_client_id", cfg["OIDC_CLIENT_ID"])
+    redirect_uri = resolve("oidc_redirect_uri", cfg["OIDC_REDIRECT_URI"])
+    if not redirect_uri:
+        redirect_uri = urllib.parse.urljoin(request.url_root, "auth/oidc/callback")
+    autocreate_raw = saved.get("oidc_autocreate")
+    if autocreate_raw is None:
+        autocreate = os.environ.get("OIDC_AUTOCREATE", "1") != "0"
+    else:
+        autocreate = autocreate_raw == "1"
+    return {
+        "issuer": issuer,
+        "client_id": client_id,
+        "client_secret": resolve("oidc_client_secret", cfg["OIDC_CLIENT_SECRET"]),
+        "redirect_uri": redirect_uri,
+        "scope": resolve("oidc_scope", cfg["OIDC_SCOPE"]),
+        "default_role": resolve("oidc_default_role", cfg["OIDC_DEFAULT_ROLE"]),
+        "autocreate": autocreate,
+        "enabled": bool(issuer and client_id),
+        "panel": {key: saved.get(key, "") for key in OIDC_SETTING_KEYS},
+    }
 
 
 def _http_json(url: str, data: dict | None = None, headers: dict | None = None) -> dict:
@@ -24,7 +73,7 @@ def _http_json(url: str, data: dict | None = None, headers: dict | None = None) 
 
 
 def get_discovery() -> dict:
-    issuer = current_app.config["OIDC_ISSUER"]
+    issuer = get_config()["issuer"]
     db = get_db()
     row = db.execute(
         "SELECT value FROM settings WHERE key = 'oidc_discovery'"
@@ -52,12 +101,12 @@ def make_pkce() -> tuple[str, str]:
 
 
 def build_authorize_url(discovery: dict, state: str, nonce: str, code_challenge: str) -> str:
-    cfg = current_app.config
+    cfg = get_config()
     params = {
         "response_type": "code",
-        "client_id": cfg["OIDC_CLIENT_ID"],
-        "redirect_uri": cfg["OIDC_REDIRECT_URI"],
-        "scope": cfg["OIDC_SCOPE"],
+        "client_id": cfg["client_id"],
+        "redirect_uri": cfg["redirect_uri"],
+        "scope": cfg["scope"],
         "state": state,
         "nonce": nonce,
         "code_challenge": code_challenge,
@@ -67,15 +116,15 @@ def build_authorize_url(discovery: dict, state: str, nonce: str, code_challenge:
 
 
 def exchange_code(discovery: dict, code: str, code_verifier: str) -> dict:
-    cfg = current_app.config
+    cfg = get_config()
     return _http_json(
         discovery["token_endpoint"],
         data={
             "grant_type": "authorization_code",
             "code": code,
-            "redirect_uri": cfg["OIDC_REDIRECT_URI"],
-            "client_id": cfg["OIDC_CLIENT_ID"],
-            "client_secret": cfg["OIDC_CLIENT_SECRET"],
+            "redirect_uri": cfg["redirect_uri"],
+            "client_id": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
             "code_verifier": code_verifier,
         },
     )

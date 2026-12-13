@@ -17,6 +17,10 @@
     <h2>Eigene Farbschemata</h2>
     <p class="muted">Eigene Themes mit eigenen Farben erstellen und bearbeiten</p>
   </a>
+  <a class="card admin-card" href="{{ url_for('admin.oidc_settings') }}">
+    <h2>OIDC-Anmeldung</h2>
+    <p class="muted">PocketID / OpenID Connect konfigurieren{% if oidc_configured %} (Discovery vorhanden){% endif %}</p>
+  </a>
 </section>
 
 <section>

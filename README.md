@@ -30,6 +30,26 @@ bereits aufgerufene Pläne).
   **eigene Farbschemata** mit eigenen Farben erstellen, bearbeiten und löschen;
   jeder Nutzer wählt unter `/profil/darstellung` sein eigenes Schema
   (oder "Standard folgen").
+- **Gegebenheiten pro Kurs**: Dauer der Standard-Lerneinheit (Minuten),
+  Bahnenlänge (m, 2 Nachkommastellen), Anzahl Bahnen, Teilnehmer- und
+  Trainerzahl. Daraus berechnen Trainingspläne automatisch
+  **Strecke = Bahnen × Bahnenlänge** (bzw. umgekehrt) und den
+  **Materialbedarf** aus den Materialanforderungen der Übungen
+  (Menge pro Teilnehmer und/oder pro Bahn).
+- **Lerneinheiten (LE)**: Jede Trainingseinheit und der Gesamtkurs werden
+  aus dem Minutenansatz in LE umgerechnet – exakt und gerundet. Der Kurs
+  legt fest, ob gerundet, exakt oder beides angezeigt wird; gerundet wird
+  innerhalb eines einstellbaren Toleranzbands (Standard ±15 %) auf die
+  nächste ganze LE.
+- **Übungskatalog mit Bahnen/Strecke und Materialanforderungen**: Übungen
+  speichern Standard-Bahnen und -Strecke als Hinweiswerte, die beim
+  Übernehmen in einen Plan vorausgefüllt und dort angepasst werden können.
+  Materialanforderungen (Name, Menge pro Teilnehmer/Bahn) werden pro Plan
+  summiert. Plan-Übungen ohne Katalogverknüpfung erscheinen im Reiter
+  **"Nicht katalogisiert"** und lassen sich dort geordnet in den Katalog
+  übernehmen (zugehörige Planzeilen werden optional mitverknüpft).
+- **Drag & Drop**: Trainingspläne lassen sich in der Kursansicht per
+  Drag & Drop sortieren.
 
 ## Schnellstart
 
@@ -53,14 +73,19 @@ Reverse Proxy**. Der bereits vorhandene Reverse Proxy zeigt einfach auf Port 808
 
 1. In PocketID einen neuen Client anlegen (Confidential, Code Flow + PKCE).
 2. Redirect-URI: `https://<deine-app-url>/auth/oidc/callback` bzw. `http://<ip>:8080/auth/oidc/callback`
-3. In `.env` eintragen: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
-   `OIDC_REDIRECT_URI` und optional `OIDC_ADMIN_SUBJECTS` (Komma-Liste von
+3. Eintragen – entweder in `.env` (`OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+   `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`) oder direkt im **Adminbereich →
+   OIDC-Anmeldung**. Das Panel zeigt die Umgebungswerte als Fallback an und
+   füllt nur Lücken; der Client-Secret bleibt erhalten, wenn das Feld leer
+   bleibt. Im Panel lassen sich zusätzlich die Standardrolle neuer
+   OIDC-Benutzer und die **automatische Benutzeranlage** ein-/ausschalten.
+4. Optional `OIDC_ADMIN_SUBJECTS` in `.env` (Komma-Liste von
    PocketID-Benutzernamen, die automatisch Admin sind).
-4. `docker compose up -d` neu starten. Auf der Loginseite erscheint der Button
-   „Mit PocketID anmelden“. Neue OIDC-Benutzer erhalten die Rolle aus
-   `OIDC_DEFAULT_ROLE` (Standard: Betrachter); Rollen können von Admins in der
-   Benutzerverwaltung geändert werden. Lokale Benutzer bleiben unabhängig davon
-   bestehen.
+5. `docker compose up -d` neu starten. Auf der Loginseite erscheint der Button
+   „Mit PocketID anmelden“. Neue OIDC-Benutzer werden (sofern aktiviert)
+   beim ersten Login automatisch mit der Standardrolle angelegt; Rollen
+   können von Admins in der Benutzerverwaltung geändert werden. Lokale
+   Benutzer bleiben unabhängig davon bestehen.
 
 ## Mobile Zugang (Android)
 
@@ -111,7 +136,8 @@ Konflikte zusammengeführt wurden.
 |---|---|
 | `SECRET_KEY` | Pflicht, ≥ 32 Zeichen, sichert Sessions |
 | `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASSWORD` | erster Admin (Passwort leer = Zufall im Log) |
-| `OIDC_*` | PocketID-Anbindung (siehe oben) |
+| `OIDC_*` | PocketID-Anbindung (siehe oben; im Adminbereich überschreibbar, Panel füllt Lücken) |
+| `OIDC_AUTOCREATE` | `0` = OIDC-Benutzer nicht automatisch anlegen (Standard: anlegen; auch im Adminbereich schaltbar) |
 | `SESSION_LIFETIME_HOURS` | absolute Session-Laufzeit (Standard 12 h) |
 | `SESSION_IDLE_HOURS` | Idle-Timeout (Standard 2 h) |
 | `URL_SCHEME` | `https` setzen, wenn HTTPS-Proxy vorgeschaltet ist (Secure-Cookie) |

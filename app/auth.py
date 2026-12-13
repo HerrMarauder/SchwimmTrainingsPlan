@@ -152,8 +152,14 @@ def role_required(minimum_role: str):
         @login_required
         def wrapped(*args, **kwargs):
             if ROLE_LEVEL.get(g.user["role"], -1) < ROLE_LEVEL[minimum_role]:
+                from flask import render_template
+
                 return (
-                    "Keine Berechtigung für diese Aktion.",
+                    render_template(
+                        "error.html",
+                        title="Zugriff verweigert",
+                        message="Du hast keine Berechtigung für diese Aktion.",
+                    ),
                     403,
                 )
             return view(*args, **kwargs)

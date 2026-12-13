@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}OIDC-Anmeldung – Schwimmplaner{% endblock %}
+{% block content %}
+<p class="breadcrumbs"><a href="{{ url_for('admin.dashboard') }}">Adminbereich</a> › OIDC-Anmeldung</p>
+<h1>OIDC-Anmeldung (OpenID Connect)</h1>
+<p class="muted">
+  Leere Felder fallen auf die Umgebungsvariablen zurück (in Klammern angezeigt).
+  Eingetragene Werte überschreiben die Umgebung. Der Client-Secret bleibt erhalten,
+  wenn das Feld leer gelassen wird.
+</p>
+{% if saved %}<p class="ok">Einstellungen gespeichert.</p>{% endif %}
+<p>Status: {% if enabled %}<strong>Aktiv</strong> – auf der Login-Seite wird „Mit OIDC anmelden“ angezeigt.{% else %}<strong>Inaktiv</strong> – Issuer und Client-ID müssen gesetzt sein.{% endif %}</p>
+
+<form method="post" class="stack-form">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <label>Issuer-URL
+    <input name="issuer" value="{{ cfg.panel['oidc_issuer'] }}" placeholder="{{ env.issuer or 'z. B. https://pocketid.example.com' }}">
+    {% if env.issuer %}<small class="muted">Umgebung ({{ env_keys.issuer }}): {{ env.issuer }}</small>{% endif %}
+  </label>
+  <label>Client-ID
+    <input name="client_id" value="{{ cfg.panel['oidc_client_id'] }}" placeholder="{{ env.client_id or '' }}">
+    {% if env.client_id %}<small class="muted">Umgebung ({{ env_keys.client_id }}): {{ env.client_id }}</small>{% endif %}
+  </label>
+  <label>Client-Secret
+    <input type="password" name="client_secret" value="" autocomplete="new-password" placeholder="{% if cfg.client_secret %}gespeichert – leer lassen zum Behalten{% else %}{{ env.client_secret or 'noch nicht gesetzt' }}{% endif %}">
+    {% if env.client_secret %}<small class="muted">Umgebung ({{ env_keys.client_secret }}): {{ env.client_secret }}</small>{% endif %}
+  </label>
+  <label>Redirect-URI
+    <input name="redirect_uri" value="{{ cfg.panel['oidc_redirect_uri'] }}" placeholder="{{ env.redirect_uri or 'https://…/auth/oidc/callback' }}">
+    {% if env.redirect_uri %}<small class="muted">Umgebung ({{ env_keys.redirect_uri }}): {{ env.redirect_uri }}</small>{% else %}<small class="muted">Leer = automatisch aus der Anfrage-Adresse erzeugt.</small>{% endif %}
+  </label>
+  <label>Scopes
+    <input name="scope" value="{{ cfg.panel['oidc_scope'] }}" placeholder="{{ env.scope or 'openid profile email' }}">
+    {% if env.scope %}<small class="muted">Umgebung ({{ env_keys.scope }}): {{ env.scope }}</small>{% endif %}
+  </label>
+  <label>Standardrolle für neue OIDC-Benutzer
+    <select name="default_role">
+      {% for r in roles %}
+      <option value="{{ r }}" {{ 'selected' if cfg.default_role == r }}>{{ {'admin':'Admin','kursadmin':'Kursadmin','trainer':'Trainer','viewer':'Betrachter'}[r] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="inline-label">
+    <input type="checkbox" name="autocreate" {{ 'checked' if cfg.autocreate }}>
+    Benutzer bei erster OIDC-Anmeldung automatisch anlegen
+  </label>
+  <div>
+    <button class="btn btn-primary" type="submit">Speichern</button>
+    <a class="btn" href="{{ url_for('admin.dashboard') }}">Zurück</a>
+  </div>
+</form>
+{% endblock %}

@@ -2,7 +2,14 @@ from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from ..auth import login_required
 from ..db import get_db
-from ..helpers import breadcrumb, folder_tree
+from ..helpers import (
+    breadcrumb,
+    folder_tree,
+    format_le,
+    le_deviation_pct,
+    le_exact,
+    le_rounded,
+)
 from ..permissions import (
     PERM_EDIT,
     PERM_OWNER,
@@ -90,6 +97,39 @@ def edit(course_id: int):
     )
 
 
+def _course_settings_from_form() -> dict:
+    def _int(name):
+        raw = request.form.get(name, "").strip()
+        try:
+            value = int(float(raw))
+            return value if value >= 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    def _float(name):
+        raw = request.form.get(name, "").strip().replace(",", ".")
+        try:
+            value = float(raw)
+            return value if value >= 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    le_minutes = _int("le_minutes")
+    preference = request.form.get("le_preference", "both")
+    if preference not in ("rounded", "exact", "both"):
+        preference = "both"
+    tolerance = _float("le_tolerance")
+    return {
+        "le_minutes": le_minutes if le_minutes else 45,
+        "lane_length": _float("lane_length"),
+        "lanes": _int("lanes"),
+        "participants": _int("participants"),
+        "trainers": _int("trainers"),
+        "le_preference": preference,
+        "le_tolerance": tolerance if tolerance is not None else 15,
+    }
+
+
 def _save_course(db, course_id):
     title = request.form.get("title", "").strip()
     description = request.form.get("description", "").strip()
@@ -97,11 +137,28 @@ def _save_course(db, course_id):
     folder_id = request.form.get("folder_id") or None
     if not title:
         return "Titel erforderlich.", 400
+    settings = _course_settings_from_form()
     if course_id is None:
         cur = db.execute(
-            "INSERT INTO courses (title, description, folder_id, weekday, created_by, owner_id)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (title, description, folder_id, weekday, g.user["id"], g.user["id"]),
+            "INSERT INTO courses (title, description, folder_id, weekday,"
+            " le_minutes, lane_length, lanes, participants, trainers,"
+            " le_preference, le_tolerance, created_by, owner_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                title,
+                description,
+                folder_id,
+                weekday,
+                settings["le_minutes"],
+                settings["lane_length"],
+                settings["lanes"],
+                settings["participants"],
+                settings["trainers"],
+                settings["le_preference"],
+                settings["le_tolerance"],
+                g.user["id"],
+                g.user["id"],
+            ),
         )
         course_id = cur.lastrowid
     else:
@@ -110,8 +167,23 @@ def _save_course(db, course_id):
             return error
         db.execute(
             "UPDATE courses SET title = ?, description = ?, folder_id = ?, weekday = ?,"
-            " updated_at = datetime('now') WHERE id = ?",
-            (title, description, folder_id, weekday, course_id),
+            " le_minutes = ?, lane_length = ?, lanes = ?, participants = ?, trainers = ?,"
+            " le_preference = ?, le_tolerance = ?, updated_at = datetime('now')"
+            " WHERE id = ?",
+            (
+                title,
+                description,
+                folder_id,
+                weekday,
+                settings["le_minutes"],
+                settings["lane_length"],
+                settings["lanes"],
+                settings["participants"],
+                settings["trainers"],
+                settings["le_preference"],
+                settings["le_tolerance"],
+                course_id,
+            ),
         )
     db.commit()
     return redirect(url_for("courses.detail", course_id=course_id))
@@ -130,6 +202,20 @@ def detail(course_id: int):
         " FROM training_plans p WHERE p.course_id = ? ORDER BY position, id",
         (course_id,),
     ).fetchall()
+
+    def _le(minutes):
+        exact = le_exact(minutes, course["le_minutes"])
+        rounded = le_rounded(minutes, course["le_minutes"], course["le_tolerance"])
+        return {
+            "minutes": minutes,
+            "exact": format_le(exact),
+            "rounded": rounded if rounded is not None else None,
+            "deviation": le_deviation_pct(minutes, course["le_minutes"]),
+        }
+
+    le_plans = [_le(p["item_minutes"] or 0) for p in plans]
+    total_minutes = sum(p["item_minutes"] or 0 for p in plans)
+    le_total = _le(total_minutes)
     crumbs = breadcrumb(db, course["folder_id"])
     perm = course_permission(db, course)
     shares = []
@@ -150,6 +236,9 @@ def detail(course_id: int):
         "course_detail.html",
         course=course,
         plans=plans,
+        le_plans=le_plans,
+        le_total=le_total,
+        total_minutes=total_minutes,
         crumbs=crumbs,
         perm=perm,
         can_edit=True if perm in (PERM_EDIT, PERM_OWNER) else False,

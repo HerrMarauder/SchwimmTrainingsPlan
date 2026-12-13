@@ -5,7 +5,8 @@
 {% if course and course.title %}<p class="muted">Kurs: {{ course.title }}</p>{% endif %}
 <form method="post" class="stack-form" data-offline-sync
       data-offline-label="{{ plan.title or 'Neuer Trainingsplan' }}"
-      data-plan-id="{{ plan.id if plan else '' }}">
+      data-plan-id="{{ plan.id if plan else '' }}"
+      data-lane-length="{{ '%.2f' | format(course.lane_length) if course and course.lane_length else '' }}">
   <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
   <p class="muted">💡 Dieser Plan lässt sich auch offline bearbeiten: Änderungen werden lokal gespeichert und automatisch synchronisiert, sobald wieder eine Verbindung besteht.</p>
   <div class="row-grid-3">
@@ -29,6 +30,8 @@
       <span>Ort</span>
       <span>Medien / Hilfsmittel</span>
       <span>Bemerkungen</span>
+      <span>Bahnen</span>
+      <span>Strecke (m)</span>
       <span>Übung (Katalog)</span>
       <span></span>
     </div>

@@ -111,9 +111,23 @@ label input, label select, label textarea { margin-top: 0.25rem; font-weight: 40
 .row-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.8rem; }
 .row-grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.6rem; align-items: end; }
 .plan-row {
-  grid-template-columns: 70px 1.2fr 2.4fr 0.9fr 1fr 1fr 1.2fr 40px;
+  grid-template-columns: 60px 1.1fr 2.2fr 0.8fr 0.9fr 0.9fr 55px 78px 1.1fr 40px;
   align-items: start;
 }
+.tabbar { display: flex; gap: 0.4rem; margin: 0.8rem 0; flex-wrap: wrap; }
+.tabbar .tab {
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--card);
+}
+.tabbar .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.settings-box { border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 1rem; margin: 0.8rem 0; }
+.drag-handle { cursor: grab; user-select: none; }
+tr.dragging { opacity: 0.5; }
+.error-card { max-width: 560px; margin: 2rem auto; text-align: center; }
 @media (max-width: 1000px) {
   .plan-row { grid-template-columns: 1fr 1fr; }
 }
