@@ -58,11 +58,35 @@ CREATE TABLE IF NOT EXISTS course_shares (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-    permission TEXT NOT NULL DEFAULT 'view' CHECK (permission IN ('view', 'edit')),
+    permission TEXT NOT NULL DEFAULT 'view' CHECK (permission IN ('view', 'export', 'edit')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_course_shares_course ON course_shares(course_id);
 CREATE INDEX IF NOT EXISTS idx_course_shares_user ON course_shares(user_id);
+
+-- Berechtigungsgruppen: benannte Nutzergruppen fuer Kurs-Freigaben
+CREATE TABLE IF NOT EXISTS perm_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS perm_group_members (
+    group_id INTEGER NOT NULL REFERENCES perm_groups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, user_id)
+);
+
+-- Kurs-Freigaben an ganze Gruppen (hoechste Stufe zaehlt, siehe permissions.py)
+CREATE TABLE IF NOT EXISTS course_group_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES perm_groups(id) ON DELETE CASCADE,
+    permission TEXT NOT NULL DEFAULT 'view' CHECK (permission IN ('view', 'export', 'edit')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (course_id, group_id)
+);
 
 CREATE TABLE IF NOT EXISTS course_units (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

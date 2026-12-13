@@ -613,3 +613,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const closeBtn = modal.querySelector("[data-tf-close]");
   if (closeBtn) closeBtn.addEventListener("click", () => modal.close());
 });
+
+// ---------- Modal: Bulk-Freigabe mehrerer Benutzer (Kurs-Freigaben) ----------
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("bulk-share-modal");
+  if (!modal || modal.hasAttribute("data-bound")) return;
+  modal.setAttribute("data-bound", "1");
+
+  document.querySelectorAll("[data-bulk-open]").forEach((btn) => {
+    btn.addEventListener("click", () => modal.showModal());
+  });
+  const closeBtn = modal.querySelector("[data-bulk-close]");
+  if (closeBtn) closeBtn.addEventListener("click", () => modal.close());
+  // Klick auf den Hintergrund schliesst das Popup
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.close();
+  });
+});

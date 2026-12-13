@@ -2,11 +2,20 @@ from flask import g, render_template
 
 # Berechtigungsstufen: aufsteigend sortiert, at_least() vergleicht darueber
 PERM_NONE = "none"
-PERM_VIEW = "view"
+PERM_VIEW = "view"      # Ansehen im Web, ohne Export
+PERM_EXPORT = "export"  # Ansehen + PDF/XLSX-Export
 PERM_EDIT = "edit"
 PERM_OWNER = "owner"
 
-_PERM_ORDER = {PERM_NONE: 0, PERM_VIEW: 1, PERM_EDIT: 2, PERM_OWNER: 3}
+_PERM_ORDER = {
+    PERM_NONE: 0, PERM_VIEW: 1, PERM_EXPORT: 2, PERM_EDIT: 3, PERM_OWNER: 4,
+}
+
+# Fuer SQL-MAX: numerischer Rang je Stufe
+_PERM_RANK_SQL = (
+    "CASE s.permission WHEN 'view' THEN 1 WHEN 'export' THEN 2"
+    " WHEN 'edit' THEN 3 ELSE 0 END"
+)
 
 
 def at_least(permission: str, minimum: str) -> bool:
@@ -22,10 +31,14 @@ def visible_courses_filter(user=None):
         return "1 = 0", []
     if user["role"] in ("admin", "kursadmin"):
         return "", []
+    # Sichtbar bei direkter Freigabe, Gruppenfreigabe oder globaler Freigabe
     return (
         "(c.owner_id = ? OR EXISTS (SELECT 1 FROM course_shares s"
-        " WHERE s.course_id = c.id AND (s.user_id = ? OR s.user_id IS NULL)))"
-    ), [user["id"], user["id"]]
+        " WHERE s.course_id = c.id AND (s.user_id = ? OR s.user_id IS NULL))"
+        " OR EXISTS (SELECT 1 FROM course_group_shares s"
+        " JOIN perm_group_members m ON m.group_id = s.group_id"
+        " WHERE s.course_id = c.id AND m.user_id = ?))"
+    ), [user["id"], user["id"], user["id"]]
 
 
 def course_permission(db, course, user=None) -> str:
@@ -39,17 +52,21 @@ def course_permission(db, course, user=None) -> str:
     if user["role"] == "kursadmin":
         return PERM_EDIT
     uid = user["id"]
+    # Hoechste Stufe aus direkter Freigabe, Gruppenfreigaben und globaler
+    # Freigabe gewinnt (Rang via CASE, MAX ueber alle Quellen)
     row = db.execute(
-        "SELECT permission FROM course_shares WHERE course_id = ? AND user_id = ?",
-        (course["id"], uid),
+        "SELECT MAX(" + _PERM_RANK_SQL + ") AS rank FROM ("
+        " SELECT permission FROM course_shares WHERE course_id = ? AND user_id = ?"
+        " UNION ALL"
+        " SELECT permission FROM course_shares WHERE course_id = ? AND user_id IS NULL"
+        " UNION ALL"
+        " SELECT s.permission FROM course_group_shares s"
+        " JOIN perm_group_members m ON m.group_id = s.group_id"
+        " WHERE s.course_id = ? AND m.user_id = ?) s",
+        (course["id"], uid, course["id"], course["id"], uid),
     ).fetchone()
-    if row is None:
-        row = db.execute(
-            "SELECT permission FROM course_shares WHERE course_id = ?"
-            " AND user_id IS NULL",
-            (course["id"],),
-        ).fetchone()
-    return row["permission"] if row else PERM_NONE
+    rank = row["rank"] if row and row["rank"] else 0
+    return {1: PERM_VIEW, 2: PERM_EXPORT, 3: PERM_EDIT}.get(rank, PERM_NONE)
 
 
 def can_manage_shares(course, user=None) -> bool:

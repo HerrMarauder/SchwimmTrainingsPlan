@@ -137,3 +137,34 @@ def format_le(value: float | None) -> str:
     if value is None:
         return "\u2014"
     return f"{value:.2f}".replace(".", ",")
+
+
+def material_short_summary(db, exercise_id: int) -> str:
+    # Kurzfassung der Materialanforderung einer Uebung,
+    # z. B. "Brett: 1 je TN, 2 je Bahn; Flossen: 2 je Bahn"
+    mats = db.execute(
+        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane"
+        " FROM exercise_materials em LEFT JOIN materials m ON m.id = em.material_id"
+        " WHERE em.exercise_id = ?",
+        (exercise_id,),
+    ).fetchall()
+    parts = []
+    for m in mats:
+        bits = []
+        if m["per_participant"]:
+            bits.append(f"{m['per_participant']:g} je TN")
+        if m["per_lane"]:
+            bits.append(f"{m['per_lane']:g} je Bahn")
+        if bits:
+            parts.append(f"{m['name']}: {', '.join(bits)}")
+    return "; ".join(parts)
+
+
+def media_with_materials(db, media: str, exercise_id: int) -> str:
+    # Medien-Feld + Materialkurzfassung kombinieren
+    # (Webansicht Plan/Katalog, PDF- und XLSX-Exporte nutzen dasselbe Format)
+    media = (media or "").strip()
+    summary = material_short_summary(db, exercise_id)
+    if not summary:
+        return media
+    return f"{media}; {summary}" if media else summary

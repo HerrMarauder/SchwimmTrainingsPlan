@@ -24,7 +24,7 @@
   </div>
   {% endif %}
 </div>
-{% if course.owner_name %}<p class="muted">Besitzer: {{ course.owner_name }}{% if perm == 'view' %} · Freigabe für dich: Betrachter/Export{% endif %}</p>{% endif %}
+{% if course.owner_name %}<p class="muted">Besitzer: {{ course.owner_name }}{% if perm in ('view', 'export') %} · Freigabe für dich: {{ {'view':'Ansehen','export':'Export'}[perm] }}{% endif %}</p>{% endif %}
 {% if course.description %}<p>{{ course.description }}</p>{% endif %}
 {% if course.weekday %}<p class="muted">{{ course.weekday }}</p>{% endif %}
 
@@ -70,8 +70,10 @@
         {% endif %}
         <td class="actions">
           <a class="btn btn-small btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus">▶</a>
+          {% if can_export or can_edit %}
           <a class="btn btn-small" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF</a>
           <a class="btn btn-small" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX</a>
+          {% endif %}
           {% if can_edit %}
           <a class="btn btn-small" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
           <form class="inline" method="post" action="{{ url_for('plans.delete', plan_id=plan.id) }}"
@@ -109,7 +111,7 @@
     {% for s in shares %}
       <tr>
         <td>{% if s.user_id %}{{ s.username }}{% else %}<strong>Alle Benutzer</strong>{% endif %}</td>
-        <td>{{ 'Bearbeiter' if s.permission == 'edit' else 'Betrachter/Export' }}</td>
+        <td>{{ {'view':'Ansehen','export':'Export','edit':'Bearbeiter'}[s.permission] }}</td>
         <td class="actions">
           <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
             <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
@@ -119,6 +121,20 @@
             {% else %}
             <input type="hidden" name="action" value="remove_global">
             {% endif %}
+            <button class="btn btn-small btn-danger" type="submit">Entfernen</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    {% for s in group_shares %}
+      <tr>
+        <td><strong>Gruppe:</strong> {{ s.group_name }}</td>
+        <td>{{ {'view':'Ansehen','export':'Export','edit':'Bearbeiter'}[s.permission] }}</td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+            <input type="hidden" name="action" value="remove_group">
+            <input type="hidden" name="group_share_id" value="{{ s.id }}">
             <button class="btn btn-small btn-danger" type="submit">Entfernen</button>
           </form>
         </td>
@@ -143,20 +159,49 @@
     </label>
     <label class="inline-label">Berechtigung
       <select name="permission">
-        <option value="view">Betrachter/Export</option>
+        <option value="view">Ansehen</option>
+        <option value="export">Export</option>
         <option value="edit">Bearbeiter</option>
       </select>
     </label>
     <button class="btn btn-primary" type="submit">Freigeben</button>
   </form>
 
+  <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="row-grid-3" style="margin-top: 0.4rem">
+    <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+    <input type="hidden" name="action" value="add_group">
+    <label class="inline-label">Gruppe
+      <select name="group_id" required>
+        {% for grp in groups %}
+        <option value="{{ grp.id }}">{{ grp.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="inline-label">Berechtigung
+      <select name="permission">
+        <option value="view">Ansehen</option>
+        <option value="export">Export</option>
+        <option value="edit">Bearbeiter</option>
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit" {% if not groups %}disabled{% endif %}>An Gruppe freigeben</button>
+  </form>
+  {% if not groups %}<p class="muted">Noch keine Gruppen vorhanden – im Menü unter „Gruppen" anlegen (Admin/Kursadmin).</p>{% endif %}
+
   <div class="row-actions" style="margin-top: 0.6rem">
+    <button type="button" class="btn btn-small btn-primary" data-bulk-open>Mehrere Benutzer …</button>
     <span class="muted">Für alle Benutzer:</span>
     <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
       <input type="hidden" name="action" value="set_global">
       <input type="hidden" name="permission" value="view">
-      <button class="btn btn-small" type="submit">Allen Betrachter/Export geben</button>
+      <button class="btn btn-small" type="submit">Allen Ansehen geben</button>
+    </form>
+    <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <input type="hidden" name="action" value="set_global">
+      <input type="hidden" name="permission" value="export">
+      <button class="btn btn-small" type="submit">Allen Export geben</button>
     </form>
     <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
@@ -165,6 +210,37 @@
       <button class="btn btn-small" type="submit">Allen Bearbeiterstatus geben</button>
     </form>
   </div>
+
+  <dialog id="bulk-share-modal" class="modal">
+    <h2>Mehrere Benutzer freigeben</h2>
+    <form method="post" action="{{ url_for('courses.shares', course_id=course.id) }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <input type="hidden" name="action" value="add_users">
+      <div class="catalog-list">
+        {% for u in users %}
+        <label class="catalog-item">
+          <input type="checkbox" name="user_ids" value="{{ u.id }}">
+          <span class="catalog-info"><strong>{{ u.username }}</strong>
+            <span class="muted">{{ {'admin':'Admin','kursadmin':'Kursadmin','trainer':'Trainer','viewer':'Betrachter'}[u.role] }}</span>
+          </span>
+        </label>
+        {% else %}
+        <p class="muted" style="padding: 0.6rem">Keine weiteren Benutzer vorhanden.</p>
+        {% endfor %}
+      </div>
+      <label class="inline-label">Berechtigung für alle Ausgewählten
+        <select name="permission">
+          <option value="view">Ansehen</option>
+          <option value="export">Export</option>
+          <option value="edit">Bearbeiter</option>
+        </select>
+      </label>
+      <div class="row-actions">
+        <button class="btn btn-primary" type="submit">Freigeben</button>
+        <button type="button" class="btn" data-bulk-close>Abbrechen</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 {% endif %}
 {% endblock %}

@@ -11,13 +11,16 @@ from ..helpers import (
     le_deviation_pct,
     le_exact,
     le_rounded,
+    media_with_materials,
     set_plan_tags,
     tags_for_plan,
 )
 from ..permissions import (
     PERM_EDIT,
+    PERM_EXPORT,
     PERM_OWNER,
     PERM_VIEW,
+    at_least,
     course_permission,
     load_course,
     load_plan,
@@ -128,6 +131,7 @@ def detail(plan_id: int):
     return render_template(
         "plan_detail.html", plan=plan, items=items, total=total,
         plan_number=_plan_number(db, plan), can_edit=can_edit,
+        can_export=at_least(course_permission(db, course), PERM_EXPORT),
         course=course,
         le_exact=format_le(le_exact_val),
         le_rounded=le_rounded_val,
@@ -334,28 +338,9 @@ def _plan_number(db, plan) -> int:
 def _item_media_with_materials(db, row):
     # Kurzfassung der Materialanforderung an die Medien-Spalte haengen,
     # damit Exporte den Bedarf direkt in der Tabellenzeile zeigen
-    media = (row["media"] or "").strip()
     if not row["exercise_id"]:
-        return media
-    mats = db.execute(
-        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane"
-        " FROM exercise_materials em LEFT JOIN materials m ON m.id = em.material_id"
-        " WHERE em.exercise_id = ?",
-        (row["exercise_id"],),
-    ).fetchall()
-    parts = []
-    for m in mats:
-        bits = []
-        if m["per_participant"]:
-            bits.append(f"{m['per_participant']:g} je TN")
-        if m["per_lane"]:
-            bits.append(f"{m['per_lane']:g} je Bahn")
-        if bits:
-            parts.append(f"{m['name']}: {', '.join(bits)}")
-    if not parts:
-        return media
-    summary = "; ".join(parts)
-    return f"{media}; {summary}" if media else summary
+        return (row["media"] or "").strip()
+    return media_with_materials(db, row["media"], row["exercise_id"])
 
 
 def _as_dict_with_material_media(db, row):
@@ -391,7 +376,7 @@ def _plans_with_items(db, course_id: int):
 @login_required
 def export_pdf(plan_id: int):
     db = get_db()
-    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
     items = _export_items(db, plan_id)
@@ -408,7 +393,7 @@ def export_pdf(plan_id: int):
 @login_required
 def export_xlsx(plan_id: int):
     db = get_db()
-    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
     items = _export_items(db, plan_id)
@@ -431,7 +416,7 @@ def _filename(title: str, ext: str) -> str:
 @login_required
 def export_course_pdf(course_id: int):
     db = get_db()
-    course, error = load_course(db, course_id, PERM_VIEW)
+    course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
     plans_with_items = _plans_with_items(db, course_id)
@@ -449,7 +434,7 @@ def export_course_pdf(course_id: int):
 @login_required
 def export_course_xlsx(course_id: int):
     db = get_db()
-    course, error = load_course(db, course_id, PERM_VIEW)
+    course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
     plans_with_items = _plans_with_items(db, course_id)

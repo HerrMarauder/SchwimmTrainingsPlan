@@ -10,8 +10,10 @@
   <h1>{{ plan.title }}</h1>
   <div>
     <a class="btn btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}">▶ Trainingsmodus</a>
+    {% if can_export %}
     <a class="btn" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF exportieren</a>
     <a class="btn" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX exportieren</a>
+    {% endif %}
     {% if can_edit %}
     <a class="btn" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
     {% endif %}
