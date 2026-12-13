@@ -79,9 +79,9 @@
         <td class="actions">
           <a class="btn btn-small btn-primary btn-ico" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus" aria-label="Trainingsmodus"><svg><use href="#i-play"/></svg></a>
           {% if can_export or can_edit %}
-          <button type="button" class="btn btn-small btn-ico" data-export-open title="Exportieren (PDF/XLSX)" aria-label="Exportieren"
+          <button type="button" class="btn btn-small btn-ico" data-export-open title="Exportieren (PDF/ODS)" aria-label="Exportieren"
                   data-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id) }}"
-                  data-xlsx-url="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}"><svg><use href="#i-export"/></svg></button>
+                  data-ods-url="{{ url_for('plans.export_ods', plan_id=plan.id) }}"><svg><use href="#i-export"/></svg></button>
           {% endif %}
           <form class="inline" method="post" action="{{ url_for('plans.duplicate', plan_id=plan.id) }}">
             <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
@@ -263,7 +263,7 @@
   <p class="muted">Format für den Export wählen:</p>
   <div class="row-actions">
     <a class="btn btn-primary" data-export-link="pdf" href="#">PDF</a>
-    <a class="btn btn-primary" data-export-link="xlsx" href="#">XLSX</a>
+    <a class="btn btn-primary" data-export-link="ods" href="#">ODS</a>
     <button type="button" class="btn" data-export-close>Abbrechen</button>
   </div>
 </dialog>
@@ -276,7 +276,7 @@
     <label class="inline-label">Format
       <select name="format">
         <option value="pdf">PDF (eine Seite je Plan)</option>
-        <option value="xlsx">XLSX (ein Blatt je Plan)</option>
+        <option value="ods">ODS (ein Blatt je Plan)</option>
       </select>
     </label>
     <div class="catalog-list">

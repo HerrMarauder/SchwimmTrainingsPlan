@@ -631,7 +631,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-// ---------- Modal: Export mit PDF/XLSX-Auswahl (Einzell-Export) ----------
+// ---------- Modal: Export mit PDF/ODS-Auswahl (Einzell-Export) ----------
 document.addEventListener("DOMContentLoaded", () => {
   const modal = document.getElementById("export-modal");
   if (!modal || modal.hasAttribute("data-bound")) return;
@@ -640,7 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-export-open]").forEach((btn) => {
     btn.addEventListener("click", () => {
       modal.querySelector('[data-export-link="pdf"]').href = btn.dataset.pdfUrl || "#";
-      modal.querySelector('[data-export-link="xlsx"]').href = btn.dataset.xlsxUrl || "#";
+      modal.querySelector('[data-export-link="ods"]').href = btn.dataset.odsUrl || "#";
       modal.showModal();
     });
   });

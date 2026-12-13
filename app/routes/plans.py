@@ -5,8 +5,8 @@ from flask import Blueprint, Response, g, redirect, render_template, request, ur
 
 from ..auth import login_required
 from ..db import get_db
+from ..exports.ods import ODS_MIMETYPE, render_course_ods, render_plan_ods
 from ..exports.pdf import render_course_pdf, render_plan_pdf
-from ..exports.xlsx import render_course_xlsx, render_plan_xlsx
 from ..helpers import (
     format_le,
     le_deviation_pct,
@@ -483,9 +483,10 @@ def export_pdf(plan_id: int):
     )
 
 
-@bp.route("/plans/<int:plan_id>/export.xlsx")
+@bp.route("/plans/<int:plan_id>/export.ods")
 @login_required
-def export_xlsx(plan_id: int):
+def export_ods(plan_id: int):
+    # Offenes Tabellenformat statt XLSX (Drucklayout sauber steuerbar)
     db = get_db()
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
@@ -496,13 +497,13 @@ def export_xlsx(plan_id: int):
     labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
     _le_full, le_short = labels.get(plan["id"], ("", ""))
     items = _export_items(db, plan_id)
-    data = render_plan_xlsx(plan, items, le_short, _course_footer(db, plan["course_id"]))
+    data = render_plan_ods(plan, items, le_short, _course_footer(db, plan["course_id"]))
     filename = _export_filename(
-        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "xlsx"
+        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "ods"
     )
     return Response(
         data,
-        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimetype=ODS_MIMETYPE,
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
@@ -534,7 +535,7 @@ def export_selected(course_id: int):
     if error:
         return error
     fmt = request.form.get("format", "pdf")
-    if fmt not in ("pdf", "xlsx"):
+    if fmt not in ("pdf", "ods"):
         fmt = "pdf"
     ids = {
         int(v) for v in request.form.getlist("plan_ids")
@@ -550,8 +551,8 @@ def export_selected(course_id: int):
         data = render_course_pdf(course, selected)
         mimetype = "application/pdf"
     else:
-        data = render_course_xlsx(course, selected)
-        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        data = render_course_ods(course, selected)
+        mimetype = ODS_MIMETYPE
     filename = _export_filename("Kursplan", [course["title"], course["course_year"]], fmt)
     return Response(
         data,
@@ -560,18 +561,18 @@ def export_selected(course_id: int):
     )
 
 
-@bp.route("/courses/<int:course_id>/export.xlsx")
+@bp.route("/courses/<int:course_id>/export.ods")
 @login_required
-def export_course_xlsx(course_id: int):
+def export_course_ods(course_id: int):
     db = get_db()
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
     plans_with_items = _plans_with_items(db, course_id, course["le_minutes"])
-    data = render_course_xlsx(course, plans_with_items)
-    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "xlsx")
+    data = render_course_ods(course, plans_with_items)
+    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "ods")
     return Response(
         data,
-        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimetype=ODS_MIMETYPE,
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
