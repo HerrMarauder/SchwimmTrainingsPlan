@@ -2,9 +2,9 @@
 {% block title %}{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }} – Schwimmplaner{% endblock %}
 {% block content %}
 <h1>{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }}</h1>
-{% with nav_hint='Einheiten-Navigation (ohne Speichern wechseln)' %}{% include "_plan_nav.html" %}{% endwith %}
+{% if plan %}{% with nav_save=True, nav_form_id='plan-form', nav_hint='Einheiten-Navigation (speichert und wechselt)' %}{% include "_plan_nav.html" %}{% endwith %}{% endif %}
 {% if course and course.title %}<p class="muted">Kurs: {{ course.title }}</p>{% endif %}
-<form method="post" class="stack-form" data-offline-sync
+<form method="post" id="plan-form" class="stack-form" data-offline-sync
       data-offline-label="{{ plan.title or 'Neuer Trainingsplan' }}"
       data-plan-id="{{ plan.id if plan else '' }}"
       data-lane-length="{{ '%.2f' | format(course.lane_length) if course and course.lane_length else '' }}">

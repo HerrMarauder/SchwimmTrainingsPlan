@@ -162,8 +162,8 @@ def detail(plan_id: int):
         le_rounded=le_rounded_val,
         le_deviation=le_deviation_pct(total, course["le_minutes"]),
         material_requirements=material_requirements,
-        # Sprungziele sind Editoren, daher Navigation nur mit Edit-Recht
-        plan_nav=_plan_nav(db, plan_id, plan["course_id"]) if can_edit else None,
+        # Pfeile in der Ansicht bleiben in der Ansicht (Ziel = Detailseite)
+        plan_nav=_plan_nav(db, plan_id, plan["course_id"]),
     )
 
 
@@ -326,6 +326,15 @@ def _save_plan(db, course_id, plan_id):
         position += 1
     set_plan_tags(db, plan_id, request.form.get("tags", ""))
     db.commit()
+    # Nav-Button im Editor: speichern und direkt zur Zieleinheit wechseln
+    nav_target = request.form.get("nav_target", "").strip()
+    if nav_target.isdigit():
+        row = db.execute(
+            "SELECT id FROM training_plans WHERE id = ? AND course_id = ?",
+            (int(nav_target), course_id),
+        ).fetchone()
+        if row:
+            return redirect(url_for("plans.edit", plan_id=row["id"]))
     return redirect(url_for("plans.detail", plan_id=plan_id))
 
 
