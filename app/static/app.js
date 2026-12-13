@@ -658,6 +658,31 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!modal || modal.hasAttribute("data-bound")) return;
   modal.setAttribute("data-bound", "1");
 
+  // Auswahl-Helfer: alle / nur zukuenftige Plaene (Datum >= heute)
+  const selAll = modal.querySelector("[data-sel-all]");
+  const selFuture = modal.querySelector("[data-sel-future]");
+  const planBoxes = () => Array.from(modal.querySelectorAll('input[name="plan_ids"]'));
+  const isFuture = (val) => {
+    if (!val) return false;
+    const d = new Date(val + "T00:00:00");
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return d >= today;
+  };
+  if (selAll) selAll.addEventListener("change", () => {
+    planBoxes().forEach((box) => { box.checked = selAll.checked; });
+    if (selFuture) selFuture.checked = false;
+  });
+  if (selFuture) selFuture.addEventListener("change", () => {
+    planBoxes().forEach((box) => { box.checked = selFuture.checked && isFuture(box.dataset.date); });
+    if (selAll) selAll.checked = false;
+  });
+  modal.addEventListener("change", (e) => {
+    if (e.target.name === "plan_ids") {
+      if (selAll) selAll.checked = false;
+      if (selFuture) selFuture.checked = false;
+    }
+  });
+
   document.querySelectorAll("[data-bulk-export-open]").forEach((btn) => {
     btn.addEventListener("click", () => modal.showModal());
   });

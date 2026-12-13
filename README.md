@@ -20,8 +20,10 @@ bereits aufgerufene Pläne).
   Themen-Wiederholung entfällt. Statt der Übungseinheitsnummer zeigt der Export
   die **abgedeckten Lerneinheiten** (z. B. "Lerneinheit 1 bis 2" bzw. "LE 1–2").
   Im Kurs lassen sich über **„Alle exportieren …"** alle oder **nur ausgewählte
-  Trainingspläne** (Teilauswahl per Checkbox) exportieren – als PDF (eine Seite
-  je Plan) oder als **ein langes PNG-Bild** (alle Seiten untereinander).
+  Trainingspläne** (Teilauswahl per Checkbox, mit **„Alle auswählen"** und
+  **„Alle zukünftigen (ab heute)"** als Auswahl-Helfer) exportieren – als PDF
+  (eine Seite je Plan) oder als **ein langes PNG-Bild** (alle Seiten
+  untereinander, getrennt durch eine gestrichelte Trennlinie).
   **Dateinamen**: `Kursplan_NAME_JAHR` für Kurs-Exporte,
   `Trainingsplan_KURS_JAHR_NAME` für Einzelpläne.
 - **Duplizieren**: Kurse (inkl. aller Trainingspläne, neuer Besitzer ist der
