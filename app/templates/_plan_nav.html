@@ -1,5 +1,6 @@
 {% if plan_nav %}
-{# Einheiten-Navigation: erster/vorheriger/naechster/letzter Plan im Kurs #}
+{# Einheiten-Navigation: erster/vorheriger/naechster/letzter Plan im Kurs.
+   Im Editor (nav_save) als Submit-Buttons mit Speichern, in der Ansicht als Links #}
 <div class="actions plan-nav" role="navigation" aria-label="Einheiten-Navigation">
   {% set nav_items = [
     ('i-first', 'Erste Einheit', plan_nav.first),
@@ -9,7 +10,13 @@
   ] %}
   {% for icon, label, target in nav_items %}
   {% if target %}
-  <a class="btn btn-ico" href="{{ url_for('plans.edit', plan_id=target) }}" title="{{ label }}" aria-label="{{ label }}"><svg><use href="#{{ icon }}"/></svg></a>
+  {% if nav_save %}
+  <button type="submit" name="nav_target" value="{{ target }}" form="{{ nav_form_id }}"
+          class="btn btn-ico" title="{{ label }}" aria-label="{{ label }}"><svg><use href="#{{ icon }}"/></svg></button>
+  {% else %}
+  <a class="btn btn-ico" href="{{ url_for(nav_endpoint or 'plans.detail', plan_id=target) }}"
+     title="{{ label }}" aria-label="{{ label }}"><svg><use href="#{{ icon }}"/></svg></a>
+  {% endif %}
   {% else %}
   <span class="btn btn-ico nav-disabled" title="{{ label }}" aria-disabled="true"><svg><use href="#{{ icon }}"/></svg></span>
   {% endif %}
