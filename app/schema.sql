@@ -98,7 +98,8 @@ CREATE INDEX IF NOT EXISTS idx_exercises_category ON exercises(category_id);
 CREATE TABLE IF NOT EXISTS exercise_materials (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
+    material_id INTEGER REFERENCES materials(id) ON DELETE SET NULL,
+    name TEXT NOT NULL DEFAULT '',
     per_participant REAL NOT NULL DEFAULT 0,
     per_lane REAL NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0
@@ -151,6 +152,13 @@ CREATE TABLE IF NOT EXISTS plan_items (
     remarks TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_plan_items_plan ON plan_items(plan_id);
+
+CREATE TABLE IF NOT EXISTS materials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,

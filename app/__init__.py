@@ -39,6 +39,7 @@ def create_app() -> Flask:
     from .routes.plans import bp as plans_bp
     from .routes.users import bp as users_bp
     from .routes.main import bp as main_bp
+    from .routes.materials import bp as materials_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -49,6 +50,7 @@ def create_app() -> Flask:
     app.register_blueprint(courses_bp)
     app.register_blueprint(plans_bp)
     app.register_blueprint(exercises_bp)
+    app.register_blueprint(materials_bp)
     app.register_blueprint(users_bp)
 
     register_pwa_routes(app)

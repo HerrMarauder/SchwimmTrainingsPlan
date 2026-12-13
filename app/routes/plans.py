@@ -1,3 +1,5 @@
+import json
+
 from flask import Blueprint, Response, g, redirect, render_template, request, url_for
 
 from ..auth import login_required
@@ -24,6 +26,26 @@ from ..permissions import (
 bp = Blueprint("plans", __name__)
 
 
+def _catalog_data(db):
+    """Katalog fuer das Auswahl-Modal im Plan-Editor: alle Felder plus
+    Materialnamen, als JSON-Map id -> Übung (clientseitiges Einfügen)."""
+    data = {}
+    for row in db.execute(
+        "SELECT id, title, content, location, media, remarks, laps, distance_m"
+        " FROM exercises ORDER BY title COLLATE NOCASE"
+    ).fetchall():
+        mats = db.execute(
+            "SELECT COALESCE(m.name, em.name) AS name"
+            " FROM exercise_materials em LEFT JOIN materials m ON m.id = em.material_id"
+            " WHERE em.exercise_id = ? ORDER BY em.position, em.id",
+            (row["id"],),
+        ).fetchall()
+        entry = dict(row)
+        entry["material_names"] = ", ".join(m["name"] for m in mats)
+        data[str(row["id"])] = entry
+    return json.dumps(data, ensure_ascii=False)
+
+
 @bp.route("/courses/<int:course_id>/plans/new", methods=["GET", "POST"])
 @login_required
 def create(course_id: int):
@@ -33,11 +55,14 @@ def create(course_id: int):
         return error
     if request.method == "POST":
         return _save_plan(db, course_id, None)
+    # Vollständige Felder, damit das Katalog-Modal Details anzeigen kann
     exercises = db.execute(
-        "SELECT id, title FROM exercises ORDER BY title COLLATE NOCASE"
+        "SELECT id, title, content, location, media, remarks, laps, distance_m"
+        " FROM exercises ORDER BY title COLLATE NOCASE"
     ).fetchall()
     return render_template(
-        "plan_form.html", course=course, plan=None, items=[], exercises=exercises, tags=""
+        "plan_form.html", course=course, plan=None, items=[], exercises=exercises,
+        tags="", catalog_data=_catalog_data(db),
     )
 
 
@@ -65,9 +90,10 @@ def detail(plan_id: int):
     # Materialbedarf: Anforderungen der verknuepften Katalog-Uebungen
     # je Materialname summieren und mit Kursdaten (TN/Bahnen) multiplizieren
     material_rows = db.execute(
-        "SELECT m.name, m.per_participant, m.per_lane"
+        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane"
         " FROM plan_items i"
-        " JOIN exercise_materials m ON m.exercise_id = i.exercise_id"
+        " JOIN exercise_materials em ON em.exercise_id = i.exercise_id"
+        " LEFT JOIN materials m ON m.id = em.material_id"
         " WHERE i.plan_id = ?",
         (plan_id,),
     ).fetchall()
@@ -121,8 +147,10 @@ def edit(plan_id: int):
         "SELECT * FROM plan_items WHERE plan_id = ? ORDER BY position, id",
         (plan_id,),
     ).fetchall()
+    # Vollständige Felder, damit das Katalog-Modal Details anzeigen kann
     exercises = db.execute(
-        "SELECT id, title FROM exercises ORDER BY title COLLATE NOCASE"
+        "SELECT id, title, content, location, media, remarks, laps, distance_m"
+        " FROM exercises ORDER BY title COLLATE NOCASE"
     ).fetchall()
     course_row = db.execute(
         "SELECT id, title, lane_length FROM courses WHERE id = ?",
@@ -135,6 +163,7 @@ def edit(plan_id: int):
         items=items,
         exercises=exercises,
         tags=tags_for_plan(db, plan_id),
+        catalog_data=_catalog_data(db),
     )
 
 

@@ -7,7 +7,9 @@ class Config:
     DATABASE = os.path.join(DATA_DIR, "schwimmplaner.db")
     SESSION_LIFETIME_HOURS = int(os.environ.get("SESSION_LIFETIME_HOURS", "12"))
     SESSION_IDLE_HOURS = int(os.environ.get("SESSION_IDLE_HOURS", "2"))
-    SESSION_COOKIE_NAME = "sp_session"
+    AUTH_COOKIE_NAME = "sp_session"
+    # Flask-Flash nutzt eigenen Cookie, damit der Login-Cookie nicht kollidiert
+    SESSION_COOKIE_NAME = "sp_flash"
 
     OIDC_ENABLED = bool(os.environ.get("OIDC_ISSUER"))
     OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "").rstrip("/")

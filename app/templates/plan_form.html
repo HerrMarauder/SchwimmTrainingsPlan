@@ -24,6 +24,7 @@
   <fieldset>
     <legend>Übungen / Inhalte</legend>
     <div class="row-grid plan-row plan-header-row" aria-hidden="true">
+      <span></span>
       <span>Min</span>
       <span>Thema / Bezeichnung</span>
       <span>Inhalte / Übung</span>
@@ -47,15 +48,7 @@
     <div class="row-actions">
       <button type="button" class="btn" data-add-row>+ Übung hinzufügen</button>
       {% if exercises %}
-      <label class="inline-label">Aus Katalog übernehmen:
-        <select data-exercise-select>
-          <option value="">— Übung wählen —</option>
-          {% for ex in exercises %}
-          <option value="{{ ex.id }}" data-title="{{ ex.title }}">{{ ex.title }}</option>
-          {% endfor %}
-        </select>
-        <button type="button" class="btn" data-insert-from-exercise>Einfügen</button>
-      </label>
+      <button type="button" class="btn" data-catalog-modal>📚 Aus Katalog wählen</button>
       {% endif %}
     </div>
   </fieldset>
@@ -71,4 +64,33 @@
 </form>
 
 <template id="plan-row-template"><div class="row-group">{% include '_plan_row.html' with context %}</div></template>
+
+{% if exercises %}
+<dialog id="catalog-modal" class="modal">
+  <h2>Übungen aus dem Katalog wählen</h2>
+  <input type="search" data-catalog-filter placeholder="Filtern…" style="width: 100%">
+  <div class="catalog-list">
+    {% for ex in exercises %}
+    <label class="catalog-item">
+      <input type="checkbox" data-catalog-id="{{ ex.id }}">
+      <span class="catalog-info">
+        <strong>{{ ex.title }}</strong>
+        {% if ex.content %}<div class="muted clamp">{{ ex.content }}</div>{% endif %}
+        <div class="muted">
+          {% if ex.location %}Ort: {{ ex.location }} · {% endif %}
+          {% if ex.media %}Medien: {{ ex.media }} · {% endif %}
+          {% if ex.laps %}{{ ex.laps }} Bahnen{% if ex.distance_m %} ≈ {{ '%.2f' | format(ex.distance_m) | replace('.', ',') }} m{% endif %}{% elif ex.distance_m %}{{ '%.2f' | format(ex.distance_m) | replace('.', ',') }} m{% endif %}
+        </div>
+        {% if ex.material_names %}<div class="muted">Material: {{ ex.material_names }}</div>{% endif %}
+      </span>
+    </label>
+    {% endfor %}
+  </div>
+  <div class="row-actions">
+    <button type="button" class="btn btn-primary" data-catalog-insert>Auswahl einfügen</button>
+    <button type="button" class="btn" data-catalog-close>Abbrechen</button>
+  </div>
+</dialog>
+<script type="application/json" id="catalog-data">{{ catalog_data | safe }}</script>
+{% endif %}
 {% endblock %}

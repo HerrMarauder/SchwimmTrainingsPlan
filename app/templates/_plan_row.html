@@ -1,5 +1,6 @@
 {% set i = ns.count if ns is defined and ns.count else 1 %}
 <div class="row-grid plan-row">
+  <span class="drag-handle" title="Ziehen zum Sortieren">⠿</span>
   <input type="hidden" name="item_id_{{ i }}" value="{{ item.id if item is defined and item else '' }}">
   <input type="number" name="item_duration_{{ i }}" min="0" placeholder="Min" title="Dauer in Minuten"
          value="{{ item.duration_minutes if item is defined and item else '' }}">

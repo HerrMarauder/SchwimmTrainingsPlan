@@ -10,7 +10,8 @@ bereits aufgerufene Pläne).
 - **Kurse** mit **Gesamtplan**: Lerneinheiten mit Thema und Zeitumfang
 - **Übungskatalog**: Inhalt, Ort, Medien/Hilfsmittel, Bemerkungen, Kategorien, Tags
 - **Trainingspläne** pro Kurs, Darstellung wie Vorlage (Zeit / Thema / Inhalte-Übung /
-  Ort / Medien-Hilfsmittel / Bemerkungen), Übungen per Klick aus dem Katalog übernehmen
+  Ort / Medien-Hilfsmittel / Bemerkungen), Übungen über **„Aus Katalog wählen"** in einem
+  Dialog mit Details und Mehrfachauswahl einfügen
 - **Tags** für Übungen und Pläne, Filter im Katalog
 - **Export** als **PDF** (A4 quer) und **XLSX**
 - **Login**: OIDC (PocketID, Code Flow + PKCE) **und** lokale Benutzer
@@ -45,11 +46,18 @@ bereits aufgerufene Pläne).
   speichern Standard-Bahnen und -Strecke als Hinweiswerte, die beim
   Übernehmen in einen Plan vorausgefüllt und dort angepasst werden können.
   Materialanforderungen (Name, Menge pro Teilnehmer/Bahn) werden pro Plan
-  summiert. Plan-Übungen ohne Katalogverknüpfung erscheinen im Reiter
-  **"Nicht katalogisiert"** und lassen sich dort geordnet in den Katalog
-  übernehmen (zugehörige Planzeilen werden optional mitverknüpft).
-- **Drag & Drop**: Trainingspläne lassen sich in der Kursansicht per
-  Drag & Drop sortieren.
+  summiert. Beim Erstellen einer Übung kann Material frei eingetippt werden –
+  neue Namen landen automatisch im **Materialkatalog** (`/materials`), der die
+  zentrale Verwaltung (Benennen, Beschreiben, Löschen nur wenn unbenutzt)
+  übernimmt. Beim Einfügen aus dem Katalog-Dialog werden die Materialien mit
+  angezeigt. Plan-Übungen ohne Katalogverknüpfung erscheinen im Reiter
+  **"Nicht katalogisiert"** und lassen sich dort in einem Dialog mit Vorschau
+  geordnet in den Katalog übernehmen (zugehörige Planzeilen werden optional
+  mitverknüpft).
+- **Drag & Drop**: Trainingspläne in der Kursansicht und Übungszeilen im
+  Plan-Editor lassen sich am **⠿-Griff** per Maus **oder Touch** verschieben
+  (Pointer-basiert, HTML5-Drag-und-Drop-frei – funktioniert daher auch auf
+  Android).
 
 ## Schnellstart
 
@@ -97,8 +105,9 @@ Die Web-App ist für Smartphones optimiert (Mobile Web View): kompakte Navigatio
 Die App ist eine installierbare PWA: In Chrome/Android → Menü →
 „Zum Startbildschirm hinzufügen“.
 
-**Offline nutzen:** Bereits einmal aufgerufene Trainingspläne werden lokal
-gespeichert und sind offline lesbar. Über den Button **„🔄 Sync"** auf der
+**Offline nutzen (nur installierte PWA):** In der als App installierten
+Version werden bereits einmal aufgerufene Trainingspläne lokal gespeichert und
+sind offline lesbar. Über den Button **„🔄 Sync"** auf der
 Kurse-Seite werden – als installierte App (PWA) – alle für dich sichtbaren
 Kurse und Pläne mit einem Klick auf dem Gerät gespeichert. Gespeichert werden
 dabei nur Kurse und Pläne, die dir gehören oder die für dich freigegeben
@@ -108,9 +117,10 @@ lässt sich auch offline bearbeiten: Änderungen werden lokal vorgehalten
 besteht (auch beim nächsten Öffnen der App).
 
 **Sync im Browser vs. in der installierten App:** Im normalen Browser
-(kein Standalone-Modus) speichert der Sync-Button nichts offline – er lädt
-die Daten einmalig neu vom Server. Offline-Speichern und Offline-Bearbeitung
-sind der installierten PWA vorbehalten.
+(kein Standalone-Modus) gibt es **keinen Offline-Cache** – gelesen und
+bearbeitet wird ausschließlich online. Der Sync-Button lädt die Daten
+einmalig neu vom Server. Offline-Speichern, Offline-Bearbeitung und
+das Offline-Lesen sind der installierten PWA vorbehalten.
 
 **Merging bei Konflikten:** Offline werden nur die tatsächlich geänderten
 Felder übertragen. Beim Synchronisieren werden deine Änderungen mit dem
@@ -122,8 +132,9 @@ Konflikte zusammengeführt wurden.
 **Grenzen der Offline-Funktion:**
 - Offline verfügbar sind nur Pläne/Seiten, die man zuvor online geöffnet hat
   (oder per „Sync" in der installierten App heruntergeladen wurden)
-- Offline-Speichern funktioniert nur in der installierten PWA, nicht im
-  normalen Browser (dort lädt Sync die Daten nur einmalig neu)
+- Offline-Funktionen (Speichern, Bearbeiten, Lesen) funktionieren nur in der
+  installierten PWA; im normalen Browser ist die App rein online (dort lädt
+  Sync die Daten nur einmalig neu)
 - Die Synchronisierung benötigt eine noch gültige Anmeldung (bis zu 12 h)
 - Wurde dasselbe Feld gleichzeitig offline und online geändert, gewinnt die
   offline Änderung

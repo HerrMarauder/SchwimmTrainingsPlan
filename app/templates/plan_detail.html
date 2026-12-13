@@ -52,6 +52,8 @@
       <th class="col-zeit">Zeit<br><span class="plan-total">{{ total }} Min.</span></th>
       <th class="col-thema">Thema{% if plan.theme %}<br><span class="plan-theme">{{ plan.theme }}</span>{% endif %}</th>
       <th>Inhalte / Übung</th>
+      <th>Bahnen</th>
+      <th>Strecke</th>
       <th>Ort</th>
       <th>Medien / Hilfsmittel</th>
       <th>Bemerkungen</th>
@@ -66,12 +68,14 @@
         {% if item.exercise_title %}<strong>{{ item.exercise_title }}</strong><br>{% endif %}
         {{ item.content }}
       </td>
+      <td>{{ item.laps if item.laps is not none else '—' }}</td>
+      <td>{% if item.distance_m %}{{ '%.2f' | format(item.distance_m) | replace('.', ',') }} m{% else %}—{% endif %}</td>
       <td>{{ item.location }}</td>
       <td>{{ item.media }}</td>
       <td>{{ item.remarks }}</td>
     </tr>
   {% else %}
-    <tr><td colspan="6" class="muted">Keine Einträge. Plan bearbeiten, um Übungen hinzuzufügen.</td></tr>
+    <tr><td colspan="8" class="muted">Keine Einträge. Plan bearbeiten, um Übungen hinzuzufügen.</td></tr>
   {% endfor %}
   </tbody>
 </table>

@@ -17,6 +17,7 @@
   <nav>
     <a href="{{ url_for('courses.index') }}">Kurse &amp; Pläne</a>
     <a href="{{ url_for('exercises.index') }}">Übungskatalog</a>
+    {% if g.user.role != 'viewer' %}<a href="{{ url_for('materials.index') }}">Materialkatalog</a>{% endif %}
     <a href="{{ url_for('appearance.profile') }}">Darstellung</a>
     {% if g.user.role == 'admin' %}<a href="{{ url_for('admin.dashboard') }}">Adminbereich</a>{% endif %}
   </nav>
@@ -31,13 +32,24 @@
   {% endif %}
 </header>
 <main>
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+  <div class="flash">{% for m in messages %}<p>{{ m }}</p>{% endfor %}</div>
+  {% endif %}
+{% endwith %}
 <div id="sync-banner" class="sync-banner" hidden></div>
 {% block content %}{% endblock %}
 </main>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 <script>
 if ('serviceWorker' in navigator && {{ 1 if g.user else 0 }}) {
-  navigator.serviceWorker.register('/sw.js');
+  navigator.serviceWorker.register('/sw.js').then((reg) => {
+    // Dem SW den Anzeigemodus mitteilen: nur die installierte PWA darf cachen
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const mode = standalone ? 'sp-mode-standalone' : 'sp-mode-browser';
+    const announce = () => { if (reg.active) reg.active.postMessage(mode); };
+    if (reg.active) { announce(); } else { navigator.serviceWorker.addEventListener('controllerchange', announce); }
+  });
 }
 </script>
 </body>

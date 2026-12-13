@@ -29,7 +29,11 @@
         <td>{{ u.cnt }}×</td>
         <td class="actions">
           {% if g.user.role != 'viewer' %}
-          <a class="btn btn-small btn-primary" href="{{ url_for('exercises.create', from_item=u.first_id) }}">In Katalog übernehmen</a>
+          <button type="button" class="btn btn-small btn-primary" data-transfer-open
+                  data-from-item="{{ u.first_id }}"
+                  data-title="{{ u.title }}" data-content="{{ u.content }}"
+                  data-location="{{ u.location }}" data-media="{{ u.media }}"
+                  data-remarks="{{ u.remarks }}">In Katalog übernehmen</button>
           {% endif %}
         </td>
       </tr>
@@ -40,6 +44,57 @@
   </table>
   </div>
 </section>
+
+<dialog id="transfer-modal" class="modal">
+  <h2>In den Katalog übernehmen</h2>
+  <p class="muted">Vorschau der Planübung – du kannst sie vor der Übernahme einordnen.</p>
+  <dl class="transfer-preview">
+    <dt>Titel</dt><dd data-tf-title></dd>
+    <dt>Inhalte / Übung</dt><dd data-tf-content></dd>
+    <dt>Ort</dt><dd data-tf-location></dd>
+    <dt>Medien / Hilfsmittel</dt><dd data-tf-media></dd>
+    <dt>Bemerkungen</dt><dd data-tf-remarks></dd>
+  </dl>
+  <form method="post" action="{{ url_for('exercises.create') }}" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+    <input type="hidden" name="from_item" value="">
+    <input type="hidden" name="title" value="">
+    <input type="hidden" name="content" value="">
+    <input type="hidden" name="location" value="">
+    <input type="hidden" name="media" value="">
+    <input type="hidden" name="remarks" value="">
+    <label class="inline-label">
+      <input type="checkbox" name="link_items" checked>
+      Zugehörige Planzeilen (gleicher Titel/Inhalt) mit dieser Übung verknüpfen
+    </label>
+    <label>Kategorie
+      <select name="category_id">
+        <option value="">— keine —</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}">{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Neue Kategorie (optional)
+      <input name="new_category" placeholder="z. B. Wasser gewöhnen">
+    </label>
+    <label>Tags (durch Komma getrennt)
+      <input name="tags" placeholder="Brustschwimmen, Anfänger">
+    </label>
+    <div class="row-grid-3">
+      <label>Standard-Bahnen
+        <input type="number" name="laps" min="0" step="1">
+      </label>
+      <label>Standard-Strecke (Meter)
+        <input type="number" name="distance_m" min="0" step="0.01">
+      </label>
+    </div>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit">Übernehmen</button>
+      <button type="button" class="btn" data-tf-close>Abbrechen</button>
+    </div>
+  </form>
+</dialog>
 {% else %}
 
 <form class="searchbar" method="get">
