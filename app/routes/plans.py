@@ -305,6 +305,49 @@ def _plan_number(db, plan) -> int:
     return 1
 
 
+def _item_media_with_materials(db, row):
+    # Kurzfassung der Materialanforderung an die Medien-Spalte haengen,
+    # damit Exporte den Bedarf direkt in der Tabellenzeile zeigen
+    media = (row["media"] or "").strip()
+    if not row["exercise_id"]:
+        return media
+    mats = db.execute(
+        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane"
+        " FROM exercise_materials em LEFT JOIN materials m ON m.id = em.material_id"
+        " WHERE em.exercise_id = ?",
+        (row["exercise_id"],),
+    ).fetchall()
+    parts = []
+    for m in mats:
+        bits = []
+        if m["per_participant"]:
+            bits.append(f"{m['per_participant']:g} je TN")
+        if m["per_lane"]:
+            bits.append(f"{m['per_lane']:g} je Bahn")
+        if bits:
+            parts.append(f"{m['name']}: {', '.join(bits)}")
+    if not parts:
+        return media
+    summary = "; ".join(parts)
+    return f"{media}; {summary}" if media else summary
+
+
+def _export_items(db, plan_id: int):
+    # Zeilen fuer Exporte: Medien-Spalte um Materialkurzfassung ergaenzen
+    rows = db.execute(
+        "SELECT i.*, e.title AS exercise_title FROM plan_items i"
+        " LEFT JOIN exercises e ON e.id = i.exercise_id"
+        " WHERE i.plan_id = ? ORDER BY i.position, i.id",
+        (plan_id,),
+    ).fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["media"] = _item_media_with_materials(db, row)
+        items.append(item)
+    return items
+
+
 def _plans_with_items(db, course_id: int):
     plans = db.execute(
         "SELECT * FROM training_plans WHERE course_id = ? ORDER BY position, id",
@@ -312,13 +355,7 @@ def _plans_with_items(db, course_id: int):
     ).fetchall()
     result = []
     for number, plan in enumerate(plans, start=1):
-        items = db.execute(
-            "SELECT i.*, e.title AS exercise_title FROM plan_items i"
-            " LEFT JOIN exercises e ON e.id = i.exercise_id"
-            " WHERE i.plan_id = ? ORDER BY i.position, i.id",
-            (plan["id"],),
-        ).fetchall()
-        result.append((plan, items, number))
+        result.append((plan, _export_items(db, plan["id"]), number))
     return result
 
 
@@ -329,12 +366,7 @@ def export_pdf(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_VIEW)
     if error:
         return error
-    items = db.execute(
-        "SELECT i.*, e.title AS exercise_title FROM plan_items i"
-        " LEFT JOIN exercises e ON e.id = i.exercise_id"
-        " WHERE i.plan_id = ? ORDER BY i.position, i.id",
-        (plan_id,),
-    ).fetchall()
+    items = _export_items(db, plan_id)
     pdf = render_plan_pdf(plan, items, _plan_number(db, plan))
     filename = _filename(plan["title"], "pdf")
     return Response(
@@ -351,12 +383,7 @@ def export_xlsx(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_VIEW)
     if error:
         return error
-    items = db.execute(
-        "SELECT i.*, e.title AS exercise_title FROM plan_items i"
-        " LEFT JOIN exercises e ON e.id = i.exercise_id"
-        " WHERE i.plan_id = ? ORDER BY i.position, i.id",
-        (plan_id,),
-    ).fetchall()
+    items = _export_items(db, plan_id)
     data = render_plan_xlsx(plan, items, _plan_number(db, plan))
     filename = _filename(plan["title"], "xlsx")
     return Response(

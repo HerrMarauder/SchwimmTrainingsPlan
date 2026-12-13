@@ -36,7 +36,9 @@ bereits aufgerufene Pläne).
   Trainerzahl. Daraus berechnen Trainingspläne automatisch
   **Strecke = Bahnen × Bahnenlänge** (bzw. umgekehrt) und den
   **Materialbedarf** aus den Materialanforderungen der Übungen
-  (Menge pro Teilnehmer und/oder pro Bahn).
+  (Menge pro Teilnehmer und/oder pro Bahn). In den **Exporten** (PDF und
+  XLSX) wird die Materialanforderung je Übung in Kurzfassung in der Spalte
+  **Medien/Hilfsmittel** mitgeführt, z. B. "Pullbuoy; Brett: 1 je TN, 2 je Bahn".
 - **Lerneinheiten (LE)**: Jede Trainingseinheit und der Gesamtkurs werden
   aus dem Minutenansatz in LE umgerechnet – exakt und gerundet. Der Kurs
   legt fest, ob gerundet, exakt oder beides angezeigt wird; gerundet wird
