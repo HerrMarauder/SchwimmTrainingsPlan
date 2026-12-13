@@ -93,40 +93,64 @@ def detail(plan_id: int):
 
     le_exact_val = le_exact(total, course["le_minutes"])
     le_rounded_val = le_rounded(total, course["le_minutes"], course["le_tolerance"])
-    # Materialbedarf: Anforderungen der verknuepften Katalog-Uebungen
-    # je Materialname summieren und mit Kursdaten (TN/Bahnen) multiplizieren
+    # Materialbedarf: Uebungen laufen nacheinander, daher zaehlt bei Geraeten
+    # nur der maximal gleichzeitige Bedarf; Verbrauchsmaterial wird komplett
+    # summiert (jede Nutzung verbraucht neues Material)
     material_rows = db.execute(
-        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane"
+        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane,"
+        " COALESCE(m.is_consumable, 0) AS is_consumable, i.id AS item_id"
         " FROM plan_items i"
         " JOIN exercise_materials em ON em.exercise_id = i.exercise_id"
         " LEFT JOIN materials m ON m.id = em.material_id"
         " WHERE i.plan_id = ?",
         (plan_id,),
     ).fetchall()
-    materials = {}
+    entries = {}
     for m in material_rows:
-        entry = materials.setdefault(m["name"], {"per_participant": 0.0, "per_lane": 0.0})
-        entry["per_participant"] += m["per_participant"] or 0
-        entry["per_lane"] += m["per_lane"] or 0
+        entry = entries.setdefault(m["name"], {
+            "consumable": bool(m["is_consumable"]),
+            "per_item": {},
+        })
+        pp, pl = entry["per_item"].get(m["item_id"], (0.0, 0.0))
+        entry["per_item"][m["item_id"]] = (
+            pp + (m["per_participant"] or 0), pl + (m["per_lane"] or 0)
+        )
+    tn = course["participants"] or 0
+    lanes = course["lanes"] or 0
     material_requirements = []
-    for name in sorted(materials):
-        entry = materials[name]
-        needed = 0.0
-        if course["participants"]:
-            needed += entry["per_participant"] * course["participants"]
-        if course["lanes"]:
-            needed += entry["per_lane"] * course["lanes"]
-        detail_parts = []
-        if course["participants"]:
-            detail_parts.append(f"{entry['per_participant']:g} × {course['participants']} TN")
-        if course["lanes"]:
-            detail_parts.append(f"{entry['per_lane']:g} × {course['lanes']} Bahnen")
+    for name in sorted(entries):
+        entry = entries[name]
+        if entry["consumable"]:
+            total_pp = sum(pp for pp, _pl in entry["per_item"].values())
+            total_pl = sum(pl for _pp, pl in entry["per_item"].values())
+            needed = total_pp * tn + total_pl * lanes
+            parts = []
+            if tn:
+                parts.append(f"{total_pp:g} × {tn} TN")
+            if lanes:
+                parts.append(f"{total_pl:g} × {lanes} Bahnen")
+            basis = "Summe über alle Einheiten: " + ", ".join(parts) if parts else ""
+        else:
+            reqs = {
+                iid: pp * tn + pl * lanes
+                for iid, (pp, pl) in entry["per_item"].items()
+            }
+            best = max(reqs, key=lambda k: reqs[k])
+            pp, pl = entry["per_item"][best]
+            needed = reqs[best]
+            parts = []
+            if tn:
+                parts.append(f"{pp:g} × {tn} TN")
+            if lanes:
+                parts.append(f"{pl:g} × {lanes} Bahnen")
+            basis = "Max. gleichzeitig: " + ", ".join(parts) if parts else ""
         needed = round(needed, 2)
         material_requirements.append({
             "name": name,
+            "consumable": entry["consumable"],
             "needed": int(needed) if needed == int(needed) else needed,
             "needed_str": f"{needed:g}".replace(".", ","),
-            "basis": ", ".join(detail_parts),
+            "basis": basis,
         })
 
     return render_template(

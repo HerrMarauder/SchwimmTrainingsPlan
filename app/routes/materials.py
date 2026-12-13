@@ -29,9 +29,10 @@ def create():
     elif db.execute("SELECT 1 FROM materials WHERE name = ? COLLATE NOCASE", (name,)).fetchone():
         flash("Material existiert bereits.", "error")
     else:
+        is_consumable = 1 if request.form.get("is_consumable") == "on" else 0
         db.execute(
-            "INSERT INTO materials (name, description) VALUES (?, ?)",
-            (name, description),
+            "INSERT INTO materials (name, description, is_consumable) VALUES (?, ?, ?)",
+            (name, description, is_consumable),
         )
         db.commit()
     return redirect(url_for("materials.index"))
@@ -54,9 +55,10 @@ def edit(material_id: int):
             "UPDATE exercise_materials SET name = ? WHERE material_id = ?",
             (name, material_id),
         )
+        is_consumable = 1 if request.form.get("is_consumable") == "on" else 0
         db.execute(
-            "UPDATE materials SET name = ?, description = ? WHERE id = ?",
-            (name, description, material_id),
+            "UPDATE materials SET name = ?, description = ?, is_consumable = ? WHERE id = ?",
+            (name, description, is_consumable, material_id),
         )
         db.commit()
     return redirect(url_for("materials.index"))

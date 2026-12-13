@@ -12,17 +12,22 @@
   <label>Beschreibung (optional)
     <input name="description" placeholder="z. B. kleine Bretter, 25 Stück">
   </label>
+  <label class="inline-label" style="align-self: end">
+    <input type="checkbox" name="is_consumable" style="width:auto">
+    Verbrauchsmaterial (wird im Bedarf summiert)
+  </label>
   <button class="btn btn-primary" type="submit">+ Material anlegen</button>
 </form>
 
 <div class="table-wrap">
 <table class="data-table">
-  <thead><tr><th>Name</th><th>Beschreibung</th><th>Verwendet in</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Beschreibung</th><th>Verbrauchsmaterial</th><th>Verwendet in</th><th></th></tr></thead>
   <tbody>
   {% for m in materials %}
     <tr>
       <td><input form="edit-{{ m.id }}" name="name" value="{{ m.name }}" required></td>
       <td><input form="edit-{{ m.id }}" name="description" value="{{ m.description }}" placeholder="Beschreibung"></td>
+      <td><input form="edit-{{ m.id }}" type="checkbox" name="is_consumable" style="width:auto" {{ 'checked' if m.is_consumable }} title="Verbrauchsmaterial wird im Materialbedarf summiert statt maximal gleichzeitig gezählt"></td>
       <td>{{ m.usage_count }} Übung(en)</td>
       <td class="actions">
         <form id="edit-{{ m.id }}" method="post" action="{{ url_for('materials.edit', material_id=m.id) }}">
@@ -37,7 +42,7 @@
       </td>
     </tr>
   {% else %}
-    <tr><td colspan="4" class="muted">Noch keine Materialien. Lege oben das erste an.</td></tr>
+    <tr><td colspan="5" class="muted">Noch keine Materialien. Lege oben das erste an.</td></tr>
   {% endfor %}
   </tbody>
 </table>
