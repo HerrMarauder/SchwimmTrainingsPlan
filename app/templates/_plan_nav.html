@@ -1,0 +1,19 @@
+{% if plan_nav %}
+{# Einheiten-Navigation: erster/vorheriger/naechster/letzter Plan im Kurs #}
+<div class="actions plan-nav" role="navigation" aria-label="Einheiten-Navigation">
+  {% set nav_items = [
+    ('i-first', 'Erste Einheit', plan_nav.first),
+    ('i-prev', 'Vorherige Einheit', plan_nav.prev),
+    ('i-next', 'N\u00e4chste Einheit', plan_nav.next),
+    ('i-last', 'Letzte Einheit', plan_nav.last),
+  ] %}
+  {% for icon, label, target in nav_items %}
+  {% if target %}
+  <a class="btn btn-ico" href="{{ url_for('plans.edit', plan_id=target) }}" title="{{ label }}" aria-label="{{ label }}"><svg><use href="#{{ icon }}"/></svg></a>
+  {% else %}
+  <span class="btn btn-ico nav-disabled" title="{{ label }}" aria-disabled="true"><svg><use href="#{{ icon }}"/></svg></span>
+  {% endif %}
+  {% endfor %}
+  {% if nav_hint %}<span class="muted" style="font-size: 0.85rem">{{ nav_hint }}</span>{% endif %}
+</div>
+{% endif %}

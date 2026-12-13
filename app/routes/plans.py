@@ -162,6 +162,8 @@ def detail(plan_id: int):
         le_rounded=le_rounded_val,
         le_deviation=le_deviation_pct(total, course["le_minutes"]),
         material_requirements=material_requirements,
+        # Sprungziele sind Editoren, daher Navigation nur mit Edit-Recht
+        plan_nav=_plan_nav(db, plan_id, plan["course_id"]) if can_edit else None,
     )
 
 
