@@ -1,6 +1,4 @@
 import secrets
-import urllib.parse
-from datetime import datetime, timezone
 
 from flask import (
     Blueprint,
@@ -17,7 +15,6 @@ from ..auth import (
     clear_session_cookie,
     create_session,
     destroy_session,
-    hash_password,
     set_session_cookie,
     verify_password,
 )
@@ -74,6 +71,8 @@ def oidc_login():
     nonce = secrets.token_urlsafe(24)
     verifier, challenge = oidc.make_pkce()
     db = get_db()
+    # Abgelaufene Login-Versuche aufraeumen (State gilt 15 Minuten)
+    db.execute("DELETE FROM oidc_state WHERE created_at < datetime('now', '-15 minutes')")
     db.execute(
         "INSERT INTO oidc_state (state, code_verifier, nonce, return_to) VALUES (?, ?, ?, ?)",
         (state, verifier, nonce, _safe_next()),
@@ -141,6 +140,14 @@ def oidc_callback():
                 error="Für diesen OIDC-Account existiert kein Benutzerkonto. Bitte wende dich an einen Administrator.",
                 oidc_enabled=True,
             )
+        # Namenskollision vermeiden: gewuenschten Namen oder -2/-3/... nutzen
+        base = username
+        suffix = 1
+        while db.execute(
+            "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (username,)
+        ).fetchone():
+            suffix += 1
+            username = f"{base}-{suffix}"
         cur = db.execute(
             "INSERT INTO users (username, name, email, role, auth_source, oidc_sub)"
             " VALUES (?, ?, ?, ?, 'oidc', ?)",

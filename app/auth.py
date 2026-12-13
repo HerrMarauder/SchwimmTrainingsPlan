@@ -9,7 +9,6 @@ from flask import (
     g,
     redirect,
     request,
-    session,
     url_for,
 )
 
@@ -181,12 +180,3 @@ def check_csrf():
     ):
         return False
     return True
-
-
-def session_cookie_name():
-    return current_app.config["AUTH_COOKIE_NAME"]
-
-
-def session_blueprint_guard():
-    """Pop one-time OIDC state from the session cookie store (flash-style)."""
-    session.pop("_oidc_return_to", None)

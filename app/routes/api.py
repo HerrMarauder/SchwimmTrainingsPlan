@@ -1,6 +1,6 @@
 import json
 
-from flask import Blueprint, g, request
+from flask import Blueprint, request
 
 from ..auth import login_required
 from ..db import get_db

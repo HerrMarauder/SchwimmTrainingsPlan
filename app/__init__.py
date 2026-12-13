@@ -1,9 +1,9 @@
 import os
 import secrets
 
-from flask import Flask, g, redirect, request, send_from_directory, url_for
+from flask import Flask, g, request, send_from_directory
 
-from .auth import clear_session_cookie, hash_password, load_session
+from .auth import hash_password, load_session
 from .config import Config
 from .db import close_db, get_db, init_db
 
@@ -15,7 +15,8 @@ def create_app() -> Flask:
     if not app.config["SECRET_KEY"]:
         # Kein SECRET_KEY in der Umgebung: dauerhaften Schluessel in DATA_DIR
         # ablegen, damit Sessions Container-Neustarts ueberleben
-        os.makedirs(os.path.dirname(key_file), exist_ok=True)
+        os.makedirs(app.config["DATA_DIR"], exist_ok=True)
+        key_file = os.path.join(app.config["DATA_DIR"], "secret_key")
         if os.path.exists(key_file):
             with open(key_file) as fh:
                 app.config["SECRET_KEY"] = fh.read().strip()
@@ -24,6 +25,9 @@ def create_app() -> Flask:
             with open(key_file, "w") as fh:
                 fh.write(key)
             os.chmod(key_file, 0o600)
+            app.config["SECRET_KEY"] = key
+    # Validierung nach dem Fallback: schwache/geerbte SECRET_KEYs ablehnen
+    Config.validate(app.config["SECRET_KEY"])
     app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 
     init_db(app)

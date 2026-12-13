@@ -29,8 +29,10 @@ class Config:
     DEFAULT_ADMIN_PASSWORD = os.environ.get("DEFAULT_ADMIN_PASSWORD", "")
 
     @staticmethod
-    def validate():
-        if not Config.SECRET_KEY or len(Config.SECRET_KEY) < 32:
+    def validate(secret_key: str):
+        # Wird mit dem effektiven Wert aus create_app() gerufen, da die
+        # Klassenattribute die Umgebung nur beim Import spiegeln
+        if not secret_key or len(secret_key) < 32:
             raise RuntimeError(
                 "SECRET_KEY muss gesetzt sein und mindestens 32 Zeichen lang sein."
             )
