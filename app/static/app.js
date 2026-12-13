@@ -79,8 +79,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-// ---------- Offline-Bearbeitung & Synchronisierung ----------
+// ---------- Offline-Bearbeitung, Merging & Synchronisierung ----------
 const QUEUE_KEY = "sp-offline-queue";
+const ROW_FIELDS = ["duration", "title", "content", "location", "media", "remarks", "exercise"];
+const SCALAR_FIELDS = ["title", "theme", "plan_date", "tags"];
 
 function loadQueue() {
   try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
@@ -100,16 +102,82 @@ function bannerContent(html) {
   return b;
 }
 
+function hideBanner() {
+  const b = syncBanner();
+  if (b) { b.hidden = true; b.innerHTML = ""; }
+}
+
+// Snapshot eines Formulars: skalare Felder + Zeilen (mit stabiler Item-ID)
+function snapshot(form) {
+  const scalars = {};
+  const rowByNum = {};
+  for (const [name, value] of new FormData(form).entries()) {
+    if (name === "csrf_token" || name === "rows") continue;
+    const m = name.match(/^item_(\w+)_(\d+)$/);
+    if (m) {
+      const row = (rowByNum[m[2]] = rowByNum[m[2]] || { id: "", fields: {} });
+      if (m[1] === "id") { row.id = String(value); }
+      else { row.fields[m[1]] = String(value); }
+    } else {
+      scalars[name] = String(value);
+    }
+  }
+  return { scalars: scalars, rows: Object.values(rowByNum) };
+}
+
+// Diff Basis -> aktuell: nur tatsaechlich veraenderte Werte als Operationen
+function diffOps(base, cur) {
+  const ops = { meta: {}, item_set: [], item_add: [], item_delete: [], tags: null };
+  let changed = false;
+  for (const key of SCALAR_FIELDS) {
+    const b = base.scalars[key] || "";
+    const c = cur.scalars[key] || "";
+    if (b !== c) {
+      if (key === "tags") { ops.tags = c; }
+      else { ops.meta[key] = { base: b, value: c }; }
+      changed = true;
+    }
+  }
+  const baseById = new Map(base.rows.filter(r => r.id).map(r => [r.id, r]));
+  const keptIds = new Set();
+  for (const row of cur.rows) {
+    if (row.id && baseById.has(row.id)) {
+      keptIds.add(row.id);
+      const b = baseById.get(row.id);
+      const fields = {};
+      for (const f of ROW_FIELDS) {
+        if ((b.fields[f] || "") !== (row.fields[f] || "")) {
+          fields[f] = { base: b.fields[f] || "", value: row.fields[f] || "" };
+        }
+      }
+      if (Object.keys(fields).length) {
+        ops.item_set.push({ id: parseInt(row.id, 10), fields: fields });
+        changed = true;
+      }
+    } else if (!row.id) {
+      const fields = {};
+      for (const f of ROW_FIELDS) { fields[f] = row.fields[f] || ""; }
+      if (fields.title || fields.content) {
+        ops.item_add.push(fields);
+        changed = true;
+      }
+    }
+  }
+  for (const r of base.rows) {
+    if (r.id && !keptIds.has(r.id)) {
+      ops.item_delete.push(parseInt(r.id, 10));
+      changed = true;
+    }
+  }
+  return changed ? ops : null;
+}
+
 function updateBanner() {
   const q = loadQueue();
-  if (!q.length) {
-    const b = syncBanner();
-    if (b) { b.hidden = true; b.innerHTML = ""; }
-    return;
-  }
+  if (!q.length) { hideBanner(); return; }
   if (!navigator.onLine) {
     bannerContent(
-      "<strong>📱 Offline.</strong> " + q.length +
+      "<strong>\ud83d\udcf1 Offline.</strong> " + q.length +
       " \u00c4nderung(en) lokal gespeichert \u2013 sie werden automatisch synchronisiert, sobald wieder eine Verbindung besteht."
     );
   } else {
@@ -129,71 +197,200 @@ function syncFailed(msg) {
   if (b) b.querySelector("#sync-now").addEventListener("click", syncQueue);
 }
 
-function syncDone() {
+function syncDone(summary) {
   const b = bannerContent(
-    "<strong>\u2705 Alle offline gespeicherten \u00c4nderungen wurden synchronisiert.</strong> " +
+    "<strong>\u2705 Synchronisierung abgeschlossen.</strong> " + summary + " " +
     "<button class=\"btn btn-small\" id=\"sync-reload\">Seite neu laden</button>"
   );
   if (b) b.querySelector("#sync-reload").addEventListener("click", () => location.reload());
 }
 
-function syncQueue() {
+function queueOffline(form, label) {
+  const base = form.dataset.baseSnapshot ? JSON.parse(form.dataset.baseSnapshot) : null;
+  const cur = snapshot(form);
+  const pairs = Array.from(new FormData(form).entries()).map(([n, v]) => [n, String(v)]);
+  const entry = {
+    label: label || document.title,
+    saved_at: new Date().toISOString(),
+    url: form.action || location.href,
+  };
+  const planId = parseInt(form.dataset.planId, 10);
+  if (base && Number.isInteger(planId)) {
+    const ops = diffOps(base, cur);
+    if (ops) {
+      entry.kind = "ops";
+      entry.plan_id = planId;
+      entry.csrf = pairs.find(p => p[0] === "csrf_token")[1];
+      entry.ops = ops;
+    }
+  }
+  if (!entry.kind) {
+    entry.kind = "form";
+    entry.pairs = pairs;
+  }
   const q = loadQueue();
-  if (!q.length) { updateBanner(); return; }
+  q.push(entry);
+  saveQueue(q);
+  updateBanner();
+  return q.length;
+}
+
+function syncQueue(summary) {
+  summary = summary || { applied: 0, added: 0, deleted: 0, conflicts: 0, errors: 0 };
+  const q = loadQueue();
+  if (!q.length) { hideBanner(); return; }
   if (!navigator.onLine) { updateBanner(); return; }
   const item = q[0];
-  fetch(item.url, {
-    method: "POST",
-    body: new URLSearchParams(item.pairs),
-    redirect: "follow",
-    headers: { "Accept": "text/html" },
-  })
-    .then((resp) => {
-      if (resp.ok && !resp.url.includes("/auth/login")) {
-        q.shift();
-        saveQueue(q);
-        if (q.length) { syncQueue(); return; }
-        const formPath = new URL(item.url, location.href).pathname;
-        if (location.pathname === formPath) {
-          location.replace(resp.url);
+  let req;
+  if (item.kind === "ops") {
+    const body = new FormData();
+    body.append("csrf_token", item.csrf);
+    body.append("ops", JSON.stringify(item.ops));
+    req = fetch("/api/plans/" + item.plan_id + "/sync", { method: "POST", body: body });
+  } else {
+    req = fetch(item.url, {
+      method: "POST",
+      body: new URLSearchParams(item.pairs),
+      redirect: "follow",
+      headers: { "Accept": "text/html" },
+    });
+  }
+  req.then((resp) => {
+    if (item.kind === "ops") {
+      return resp.json().then((data) => {
+        if (resp.ok && data.ok) {
+          summary.applied += data.applied || 0;
+          summary.added += data.added || 0;
+          summary.deleted += data.deleted || 0;
+          summary.conflicts += data.conflicts || 0;
+          summary.errors += data.errors || 0;
+          q.shift();
+          saveQueue(q);
+          if (q.length) { syncQueue(summary); return; }
+          const parts = [
+            summary.applied + " \u00c4nderung(en) \u00fcbernommen",
+            summary.added + " Zeile(n) hinzugef\u00fcgt",
+            summary.deleted + " gel\u00f6scht",
+          ];
+          if (summary.conflicts) {
+            parts.push(summary.conflicts + " Konfliktfeld(er) wurden mit deiner offline \u00c4nderung zusammengef\u00fchrt");
+          }
+          if (summary.errors) { parts.push(summary.errors + " nicht mehr vorhandene Eintr\u00e4ge \u00fcbersprungen"); }
+          const formPath = new URL(item.url, location.href).pathname;
+          if (location.pathname === formPath) { location.replace("/plans/" + item.plan_id); }
+          else { syncDone(parts.join(", ") + "."); }
+        } else if (resp.status === 403) {
+          syncFailed("Sitzung abgelaufen \u2013 bitte neu anmelden. Die \u00c4nderungen bleiben lokal gespeichert.");
         } else {
-          syncDone();
+          syncFailed("Synchronisierung fehlgeschlagen. Die \u00c4nderungen bleiben lokal gespeichert.");
         }
-      } else if (resp.status === 404) {
-        q.shift();
-        saveQueue(q);
-        syncFailed("Der zugeh\u00f6rige Plan wurde gel\u00f6scht \u2013 die \u00c4nderung wurde verworfen.");
-      } else {
-        syncFailed("Synchronisierung fehlgeschlagen (Sitzung abgelaufen oder Server nicht erreichbar). Die \u00c4nderungen bleiben lokal gespeichert.");
+      }).catch(() => syncFailed("Synchronisierung fehlgeschlagen. Die \u00c4nderungen bleiben lokal gespeichert."));
+    }
+    if (resp.ok && !resp.url.includes("/auth/login")) {
+      q.shift();
+      saveQueue(q);
+      if (q.length) { syncQueue(summary); return; }
+      const formPath = new URL(item.url, location.href).pathname;
+      if (location.pathname === formPath) { location.replace(resp.url); }
+      else { syncDone("Alle \u00c4nderungen \u00fcbernommen."); }
+    } else if (resp.status === 404) {
+      q.shift();
+      saveQueue(q);
+      syncFailed("Der zugeh\u00f6rige Plan wurde gel\u00f6scht \u2013 die \u00c4nderung wurde verworfen.");
+    } else {
+      syncFailed("Synchronisierung fehlgeschlagen (Sitzung abgelaufen oder Server nicht erreichbar). Die \u00c4nderungen bleiben lokal gespeichert.");
+    }
+  }).catch(() => syncFailed("Keine Verbindung zum Server. Die \u00c4nderungen bleiben lokal gespeichert."));
+}
+
+// ---------- Alles offline verf\u00fcgbar machen ----------
+function prepareOfflineAll() {
+  const b = bannerContent(
+    "<strong>\ud83d\udcf1 Bereite Offline-Nutzung vor\u2026</strong> <span id=\"offline-progress\"></span>"
+  );
+  const progress = b ? b.querySelector("#offline-progress") : null;
+  return fetch("/api/offline-manifest")
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+    .then((data) => {
+      const plans = data.plans || [];
+      if (!plans.length) {
+        bannerContent("<strong>Keine Pl\u00e4ne zum Offline-Speichern gefunden.</strong>");
+        return;
       }
+      const urls = [];
+      plans.forEach((p) => { urls.push(p.url, p.edit_url); });
+      let done = 0, failed = 0;
+      function next() {
+        if (!urls.length) {
+          bannerContent(
+            "<strong>\u2705 " + plans.length + " Pl\u00e4ne offline verf\u00fcgbar" +
+            (failed ? " (" + failed + " Anfragen fehlgeschlagen)" : "") + ".</strong> " +
+            "Du kannst sie jetzt ohne Verbindung \u00f6ffnen und bearbeiten."
+          );
+          return;
+        }
+        if (progress) { progress.textContent = done + failed + " / " + (done + failed + urls.length) + " Anfragen"; }
+        const url = urls.shift();
+        fetch(url)
+          .then((r) => { if (r.ok) { done++; } else { failed++; } })
+          .catch(() => { failed++; })
+          .finally(next);
+      }
+      next();
     })
-    .catch(() => syncFailed("Keine Verbindung zum Server. Die \u00c4nderungen bleiben lokal gespeichert."));
+    .catch(() => bannerContent("<strong>\u26a0\ufe0f Offline-Vorbereitung fehlgeschlagen \u2013 bitte erneut versuchen.</strong>"));
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const offlineForm = document.querySelector("form[data-offline-sync]");
   if (offlineForm) {
+    // Basis-Snapshot (unveraenderter Zustand beim Laden) fuer spaetere Merge-Diffs
+    offlineForm.dataset.baseSnapshot = JSON.stringify(snapshot(offlineForm));
     offlineForm.addEventListener("submit", (e) => {
-      if (offlineForm.dataset.syncing === "1") return;
       e.preventDefault();
       const pairs = Array.from(new FormData(offlineForm).entries())
-        .map(([name, value]) => [name, String(value)]);
-      const q = loadQueue();
-      q.push({
-        url: offlineForm.action || location.href,
-        label: offlineForm.dataset.offlineLabel || document.title,
-        saved_at: new Date().toISOString(),
-        pairs: pairs,
-      });
-      saveQueue(q);
-      updateBanner();
-      if (navigator.onLine) {
-        syncQueue();
-      } else {
+        .map(([n, v]) => [n, String(v)]);
+      if (!navigator.onLine) {
+        const pending = queueOffline(offlineForm, offlineForm.dataset.offlineLabel);
         bannerContent(
-          "<strong>💾 Offline gespeichert.</strong> Die \u00c4nderung wird automatisch synchronisiert, sobald du wieder online bist. Du kannst den Plan offline weiterbearbeiten."
+          "<strong>\ud83d\udcbe Offline gespeichert.</strong> " + pending +
+          " \u00c4nderung(en) liegen lokal vor und werden automatisch synchronisiert, sobald du wieder online bist. " +
+          "Bei Konflikten werden deine \u00c4nderungen mit dem aktuellen Stand zusammengef\u00fchrt."
         );
+        return;
       }
+      fetch(offlineForm.action || location.href, {
+        method: "POST",
+        body: new URLSearchParams(pairs),
+        redirect: "follow",
+        headers: { "Accept": "text/html" },
+      }).then((resp) => {
+        if (resp.ok && !resp.url.includes("/auth/login")) {
+          location.replace(resp.url);
+        } else if (resp.url.includes("/auth/login")) {
+          queueOffline(offlineForm, offlineForm.dataset.offlineLabel);
+          syncFailed("Sitzung abgelaufen \u2013 bitte neu anmelden. Die \u00c4nderung wurde lokal gesichert und danach automatisch synchronisiert.");
+        } else {
+          resp.text().then((t) => {
+            const div = document.createElement("div");
+            div.textContent = t.trim().slice(0, 200);
+            bannerContent("<strong>\u26a0\ufe0f Speichern fehlgeschlagen:</strong> " + div.innerHTML);
+          });
+        }
+      }).catch(() => {
+        queueOffline(offlineForm, offlineForm.dataset.offlineLabel);
+        bannerContent(
+          "<strong>\ud83d\udcbe Server nicht erreichbar \u2013 offline gespeichert.</strong> " +
+          "Die \u00c4nderung wird automatisch synchronisiert, sobald eine Verbindung besteht."
+        );
+      });
+    });
+  }
+  const syncAllBtn = document.getElementById("sync-all-offline");
+  if (syncAllBtn) {
+    syncAllBtn.addEventListener("click", () => {
+      syncAllBtn.disabled = true;
+      prepareOfflineAll().finally(() => { syncAllBtn.disabled = false; });
     });
   }
   window.addEventListener("online", syncQueue);

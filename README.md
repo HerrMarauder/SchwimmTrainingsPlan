@@ -73,16 +73,26 @@ Die App ist eine installierbare PWA: In Chrome/Android → Menü →
 „Zum Startbildschirm hinzufügen“.
 
 **Offline nutzen:** Bereits einmal aufgerufene Trainingspläne werden lokal
-gespeichert und sind offline lesbar. Der Plan-Editor lässt sich auch offline
-bearbeiten: Änderungen werden lokal vorgehalten (gelbes Banner) und
-automatisch synchronisiert, sobald wieder eine Verbindung besteht
+gespeichert und sind offline lesbar. Über den Button **„📱 Alles offline
+verfügbar machen"** auf der Kurse-Seite werden alle für dich sichtbaren
+Pläne mit einem Klick auf dem Gerät gespeichert. Der Plan-Editor lässt sich
+auch offline bearbeiten: Änderungen werden lokal vorgehalten (gelbes Banner)
+und automatisch synchronisiert, sobald wieder eine Verbindung besteht
 (auch beim nächsten Öffnen der App).
+
+**Merging bei Konflikten:** Offline werden nur die tatsächlich geänderten
+Felder übertragen. Beim Synchronisieren werden deine Änderungen mit dem
+gleichzeitig von anderen geänderten Stand **zusammengeführt**: Felder, die
+nur andere geändert haben, bleiben erhalten; Felder, die du offline geändert
+hast, gewinnen. Das Banner zeigt an, wie viele Änderungen übernommen und
+Konflikte zusammengeführt wurden.
 
 **Grenzen der Offline-Funktion:**
 - Offline verfügbar sind nur Pläne/Seiten, die man zuvor online geöffnet hat
+  (oder per „Alles offline verfügbar machen" heruntergeladen wurden)
 - Die Synchronisierung benötigt eine noch gültige Anmeldung (bis zu 12 h)
-- Bei gleichzeitigen Änderungen durch mehrere Personen gewinnt der letzte
-  gespeicherte Stand
+- Wurde dasselbe Feld gleichzeitig offline und online geändert, gewinnt die
+  offline Änderung
 - Übungen aus dem Katalog lassen sich offline nur aus dem bereits geladenen
   Formular übernehmen, nicht neu nachschlagen
 

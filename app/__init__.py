@@ -29,6 +29,7 @@ def create_app() -> Flask:
     _bootstrap_admin(app)
 
     from .routes.admin import bp as admin_bp
+    from .routes.api import bp as api_bp
     from .routes.appearance import bp as appearance_bp
     from .routes.auth import bp as auth_bp
     from .routes.courses import bp as courses_bp
@@ -41,6 +42,7 @@ def create_app() -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(api_bp)
     app.register_blueprint(appearance_bp)
     app.register_blueprint(folders_bp)
     app.register_blueprint(courses_bp)

@@ -1,4 +1,4 @@
-const CACHE = "schwimmplaner-v2";
+const CACHE = "schwimmplaner-v3";
 const APP_SHELL = [
   "/static/style.css",
   "/static/app.js",
@@ -24,8 +24,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  // Trainingspläne: network first, fallback cache, zuletzt offline-Seite
-  if (url.pathname === "/offline" || url.pathname.startsWith("/plans/") || url.pathname === "/") {
+  // Export-Downloads nicht cachen
+  if (url.pathname.includes("/export.")) return;
+
+  // Trainingspläne und Kurse: network first, fallback cache, zuletzt offline-Seite
+  if (
+    url.pathname === "/offline" ||
+    url.pathname === "/" ||
+    url.pathname === "/courses" ||
+    url.pathname.startsWith("/courses/") ||
+    url.pathname.startsWith("/plans/")
+  ) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
