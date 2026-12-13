@@ -2,6 +2,24 @@
 {% block title %}{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }} – Schwimmplaner{% endblock %}
 {% block content %}
 <h1>{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }}</h1>
+{% if plan_nav %}
+<div class="actions plan-nav" role="navigation" aria-label="Einheiten-Navigation">
+  {% set nav_items = [
+    ('i-first', 'Erste Einheit', plan_nav.first),
+    ('i-prev', 'Vorherige Einheit', plan_nav.prev),
+    ('i-next', 'N\u00e4chste Einheit', plan_nav.next),
+    ('i-last', 'Letzte Einheit', plan_nav.last),
+  ] %}
+  {% for icon, label, target in nav_items %}
+  {% if target %}
+  <a class="btn btn-ico" href="{{ url_for('plans.edit', plan_id=target) }}" title="{{ label }}" aria-label="{{ label }}"><svg><use href="#{{ icon }}"/></svg></a>
+  {% else %}
+  <span class="btn btn-ico nav-disabled" title="{{ label }}" aria-disabled="true"><svg><use href="#{{ icon }}"/></svg></span>
+  {% endif %}
+  {% endfor %}
+  <span class="muted" style="font-size: 0.85rem">Einheiten-Navigation (ohne Speichern wechseln)</span>
+</div>
+{% endif %}
 {% if course and course.title %}<p class="muted">Kurs: {{ course.title }}</p>{% endif %}
 <form method="post" class="stack-form" data-offline-sync
       data-offline-label="{{ plan.title or 'Neuer Trainingsplan' }}"

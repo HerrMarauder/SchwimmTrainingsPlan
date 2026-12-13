@@ -94,6 +94,9 @@ bereits aufgerufene Pläne).
   Plan-Editor lassen sich am **⠿-Griff** per Maus **oder Touch** verschieben
   (Pointer-basiert, HTML5-Drag-und-Drop-frei – funktioniert daher auch auf
   Android).
+- **Einheiten-Navigation**: Im Plan-Editor springen Icon-Buttons direkt zur
+  ersten, vorherigen, nächsten oder letzten Einheit des Kurses (ohne
+  Speichern; an den Grenzen ausgegraut).
 
 ## Schnellstart
 
