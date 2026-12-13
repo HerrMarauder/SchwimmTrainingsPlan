@@ -76,7 +76,7 @@ def destroy_session(token: str) -> None:
 def load_session() -> None:
     g.user = None
     g.session_token = None
-    raw = request.cookies.get(current_app.config["SESSION_COOKIE_NAME"])
+    raw = request.cookies.get(current_app.config["AUTH_COOKIE_NAME"])
     if not raw:
         return
     db = get_db()
@@ -117,7 +117,7 @@ def load_session() -> None:
 def set_session_cookie(resp, token: str) -> None:
     secure = request.is_secure or request.headers.get("X-Forwarded-Proto") == "https"
     resp.set_cookie(
-        current_app.config["SESSION_COOKIE_NAME"],
+        current_app.config["AUTH_COOKIE_NAME"],
         token,
         httponly=True,
         samesite="Lax",
@@ -128,7 +128,7 @@ def set_session_cookie(resp, token: str) -> None:
 
 
 def clear_session_cookie(resp) -> None:
-    resp.delete_cookie(current_app.config["SESSION_COOKIE_NAME"], path="/")
+    resp.delete_cookie(current_app.config["AUTH_COOKIE_NAME"], path="/")
 
 
 def login_required(view):
@@ -184,7 +184,7 @@ def check_csrf():
 
 
 def session_cookie_name():
-    return current_app.config["SESSION_COOKIE_NAME"]
+    return current_app.config["AUTH_COOKIE_NAME"]
 
 
 def session_blueprint_guard():

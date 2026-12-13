@@ -7,10 +7,21 @@ from ..helpers import set_exercise_tags, tags_for_exercise
 bp = Blueprint("exercises", __name__, url_prefix="/exercises")
 
 
-def _materials_for(db, exercise_id):
-    """Materialpositionen einer Übung (Name + Menge pro Teilnehmer/Bahn)."""
+def _material_catalog(db):
+    # Alle Materialien des Katalogs (für die Datalist-Auswahl im Formular)
     return db.execute(
-        "SELECT * FROM exercise_materials WHERE exercise_id = ? ORDER BY position, id",
+        "SELECT id, name, description FROM materials ORDER BY name COLLATE NOCASE"
+    ).fetchall()
+
+
+def _materials_for(db, exercise_id):
+    """Materialpositionen einer Übung (Katalogname + Menge pro Teilnehmer/Bahn)."""
+    return db.execute(
+        "SELECT em.*, COALESCE(m.name, em.name) AS display_name,"
+        " COALESCE(m.description, '') AS description"
+        " FROM exercise_materials em"
+        " LEFT JOIN materials m ON m.id = em.material_id"
+        " WHERE em.exercise_id = ? ORDER BY em.position, em.id",
         (exercise_id,),
     ).fetchall()
 
@@ -108,6 +119,7 @@ def create():
         categories=categories,
         tags="",
         materials=[],
+        material_catalog=_material_catalog(db),
         from_item=from_item if prefill is not None else None,
     )
 
@@ -128,6 +140,7 @@ def edit(exercise_id: int):
         categories=categories,
         tags=tags_for_exercise(db, exercise_id),
         materials=_materials_for(db, exercise_id),
+        material_catalog=_material_catalog(db),
         from_item=None,
     )
 
@@ -195,10 +208,21 @@ def _save(db, exercise_id):
             continue
         per_participant = _parse_number(request.form.get(f"mat_per_participant_{i}")) or 0
         per_lane = _parse_number(request.form.get(f"mat_per_lane_{i}")) or 0
+        # Material im Katalog finden oder (bei Freitext) neu anlegen
+        row = db.execute(
+            "SELECT id FROM materials WHERE name = ? COLLATE NOCASE", (name,)
+        ).fetchone()
+        material_id = (
+            row["id"]
+            if row
+            else db.execute(
+                "INSERT INTO materials (name) VALUES (?)", (name,)
+            ).lastrowid
+        )
         db.execute(
-            "INSERT INTO exercise_materials (exercise_id, name, per_participant, per_lane, position)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (exercise_id, name, per_participant, per_lane, position),
+            "INSERT INTO exercise_materials (exercise_id, material_id, name,"
+            " per_participant, per_lane, position) VALUES (?, ?, ?, ?, ?, ?)",
+            (exercise_id, material_id, name, per_participant, per_lane, position),
         )
         position += 1
     set_exercise_tags(db, exercise_id, request.form.get("tags", ""))

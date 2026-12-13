@@ -49,15 +49,15 @@
   <p class="muted">Jede Lerneinheit ist ein Trainingsplan: Thema und Zeitumfang ergeben sich aus dem Plan (bzw. dessen Übungseinträgen).{% if can_edit %} Pläne können per Drag &amp; Drop verschoben werden.{% endif %}</p>
   <div class="table-wrap">
   <table class="data-table" id="plan-order-table" {% if can_edit %}data-reorder-url="{{ url_for('plans.reorder', course_id=course.id) }}"{% endif %}>
-    <thead><tr><th>Nr.</th><th>Thema</th><th>Datum</th><th>Zeitumfang</th>
+    <thead><tr><th>{% if can_edit %}⠿{% else %}Nr.{% endif %}</th><th>Thema</th><th>Datum</th><th>Zeitumfang</th>
       {% if course.le_preference in ('both', 'rounded') %}<th>LE gerundet</th>{% endif %}
       {% if course.le_preference in ('both', 'exact') %}<th>LE exakt</th>{% endif %}
       <th></th></tr></thead>
     <tbody>
     {% for plan in plans %}
       {% set le = le_plans[loop.index0] %}
-      <tr {% if can_edit %}draggable="true" data-plan-id="{{ plan.id }}"{% endif %}>
-        <td>{{ loop.index }}</td>
+      <tr data-plan-id="{{ plan.id }}">
+        <td class="drag-handle" title="Ziehen zum Sortieren">{% if can_edit %}⠿ {{ loop.index }}{% else %}{{ loop.index }}{% endif %}</td>
         <td><a href="{{ url_for('plans.detail', plan_id=plan.id) }}"><strong>{{ plan.theme or plan.title }}</strong></a>
             {% if plan.theme and plan.title != plan.theme %}<div class="muted">{{ plan.title }}</div>{% endif %}</td>
         <td>{{ plan.plan_date or '—' }}</td>

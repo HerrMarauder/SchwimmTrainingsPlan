@@ -54,6 +54,8 @@ def init_db(app):
         _ensure_column(conn, "exercises", "distance_m", "REAL")
         _ensure_column(conn, "plan_items", "laps", "INTEGER")
         _ensure_column(conn, "plan_items", "distance_m", "REAL")
+        _ensure_column(conn, "exercise_materials", "material_id", "INTEGER REFERENCES materials(id) ON DELETE SET NULL")
+        _backfill_material_catalog(conn)
         _migrate_units_to_plans(conn)
         conn.commit()
     finally:
@@ -115,6 +117,25 @@ def _backfill_course_owner(conn):
         "UPDATE courses SET owner_id = (SELECT MIN(id) FROM users WHERE role = 'admin')"
         " WHERE owner_id IS NULL"
         " AND EXISTS (SELECT 1 FROM users WHERE role = 'admin')"
+    )
+
+
+def _backfill_material_catalog(conn):
+    # Materialkatalog aus bisherigen Freitext-Namen der Übungs-Materialien
+    # einmalig befüllen; exercise_materials.material_id verknüpfen
+    names = [
+        row[0]
+        for row in conn.execute(
+            "SELECT DISTINCT name FROM exercise_materials"
+            " WHERE name != '' AND material_id IS NULL"
+        ).fetchall()
+    ]
+    for name in names:
+        conn.execute("INSERT OR IGNORE INTO materials (name) VALUES (?)", (name,))
+    conn.execute(
+        "UPDATE exercise_materials SET material_id = ("
+        " SELECT id FROM materials WHERE materials.name = exercise_materials.name)"
+        " WHERE material_id IS NULL AND name != ''"
     )
 
 

@@ -74,36 +74,103 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  const exSelect = document.querySelector("[data-exercise-select]");
-  const insertBtn = document.querySelector("[data-insert-from-exercise]");
-  if (exSelect && insertBtn) {
-    insertBtn.addEventListener("click", () => {
-      const opt = exSelect.selectedOptions[0];
-      if (!opt || !opt.value) return;
-      fetch("/exercises/" + opt.value, { headers: { Accept: "application/json" } })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
-        .then((ex) => {
-          const add = document.querySelector("[data-add-row]");
+  // Katalog-Modal: Übungen mit Details anzeigen, Mehrfachauswahl einfügen
+  const catalogModal = document.getElementById("catalog-modal");
+  const catalogBtn = document.querySelector("[data-catalog-modal]");
+  let catalogData = {};
+  const catalogJson = document.getElementById("catalog-data");
+  if (catalogJson) {
+    try { catalogData = JSON.parse(catalogJson.textContent); } catch (err) { catalogData = {}; }
+  }
+  if (catalogBtn && catalogModal && !catalogModal.hasAttribute("data-bound")) {
+    catalogModal.setAttribute("data-bound", "1");
+    catalogBtn.addEventListener("click", () => catalogModal.showModal());
+    const filter = catalogModal.querySelector("[data-catalog-filter]");
+    if (filter) {
+      filter.addEventListener("input", () => {
+        const q = filter.value.toLowerCase();
+        catalogModal.querySelectorAll(".catalog-item").forEach((el) => {
+          el.hidden = !!q && !el.textContent.toLowerCase().includes(q);
+        });
+      });
+    }
+    const closeBtn = catalogModal.querySelector("[data-catalog-close]");
+    if (closeBtn) closeBtn.addEventListener("click", () => catalogModal.close());
+    const insertBtn2 = catalogModal.querySelector("[data-catalog-insert]");
+    if (insertBtn2) {
+      insertBtn2.addEventListener("click", () => {
+        const selected = Array.from(
+          catalogModal.querySelectorAll("input[data-catalog-id]:checked")
+        );
+        if (!selected.length) return;
+        const add = document.querySelector("[data-add-row]");
+        selected.forEach((cb) => {
+          const ex = catalogData[cb.dataset.catalogId];
+          if (!ex) return;
           add.click();
           const groups = rowsContainer.querySelectorAll(".row-group");
           const last = groups[groups.length - 1];
-          last.querySelector('input[name^="item_title_"]').value = ex.title;
-          last.querySelector('textarea[name^="item_content_"]').value = ex.content;
-          last.querySelector('input[name^="item_location_"]').value = ex.location;
-          last.querySelector('input[name^="item_media_"]').value = ex.media;
-          last.querySelector('input[name^="item_remarks_"]').value = ex.remarks;
+          last.querySelector('input[name^="item_title_"]').value = ex.title || "";
+          last.querySelector('textarea[name^="item_content_"]').value = ex.content || "";
+          last.querySelector('input[name^="item_location_"]').value = ex.location || "";
+          last.querySelector('input[name^="item_media_"]').value = ex.media || "";
+          last.querySelector('input[name^="item_remarks_"]').value = ex.remarks || "";
           const lapsInput = last.querySelector('input[name^="item_laps_"]');
           if (lapsInput && ex.laps !== null && ex.laps !== undefined) lapsInput.value = ex.laps;
           const distInput = last.querySelector('input[name^="item_distance_"]');
           if (distInput && ex.distance_m !== null && ex.distance_m !== undefined) distInput.value = ex.distance_m;
           const sel = last.querySelector('select[name^="item_exercise_"]');
           if (sel) sel.value = ex.id;
-          renumber();
-        })
-        .catch(() => alert("Übung konnte nicht geladen werden."));
-    });
+          cb.checked = false;
+        });
+        renumber();
+        catalogModal.close();
+      });
+    }
   }
+
+  // Übungszeilen im Plan per Drag & Drop sortieren (Reihenfolge
+  // wird als item_1..N mit dem Formular gespeichert)
+  enablePointerSort(rowsContainer, ".row-group", ".drag-handle", renumber);
 });
+
+// ---------- Sortieren per Drag & Drop (Pointer-Events, touch-tauglich) ----------
+function enablePointerSort(container, itemSelector, handleSelector, onReorder) {
+  // HTML5-DnD funktioniert auf Touch-Geräten nicht; daher Pointer-Events:
+  // Ziehen am Griff, Einfügeposition aus elementFromPoint live aktualisieren
+  if (!container) return;
+  container.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const handle = e.target.closest(handleSelector);
+    if (!handle) return;
+    const dragEl = handle.closest(itemSelector);
+    if (!dragEl) return;
+    e.preventDefault();
+    dragEl.classList.add("dragging");
+    const startY = e.clientY;
+    let moved = false;
+    const move = (ev) => {
+      if (Math.abs(ev.clientY - startY) > 3) moved = true;
+      const target = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (!target) return;
+      const over = target.closest(itemSelector);
+      if (!over || over === dragEl || !container.contains(over)) return;
+      const rect = over.getBoundingClientRect();
+      const after = ev.clientY > rect.top + rect.height / 2;
+      container.insertBefore(dragEl, after ? over.nextSibling : over);
+    };
+    const up = () => {
+      dragEl.classList.remove("dragging");
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+      if (moved) onReorder();
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
+  });
+}
 
 // ---------- Offline-Bearbeitung, Merging & Synchronisierung ----------
 const QUEUE_KEY = "sp-offline-queue";
@@ -387,13 +454,49 @@ function prepareOfflineAll() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Offline-Funktionen (Queue, Banner, Auto-Sync) sind der installierten
+  // PWA vorbehalten; im normalen Browser wird nichts gespeichert
+  const pwa = isStandalone();
+  if (!pwa) {
+    try { localStorage.removeItem(QUEUE_KEY); } catch (err) { /* egal */ }
+  }
   const offlineForm = document.querySelector("form[data-offline-sync]");
   if (offlineForm) {
-    offlineForm.dataset.baseSnapshot = JSON.stringify(snapshot(offlineForm));
+    if (pwa) offlineForm.dataset.baseSnapshot = JSON.stringify(snapshot(offlineForm));
     offlineForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const pairs = Array.from(new FormData(offlineForm).entries())
         .map(([n, v]) => [n, String(v)]);
+      const browserMessage = () => {
+        bannerContent(
+          "<strong>\u26a0\ufe0f Keine Verbindung zum Server.</strong> " +
+          "Im normalen Browser wird nichts offline gespeichert \u2013 " +
+          "das geht nur in der als App installierten Version (PWA)."
+        );
+      };
+      if (!pwa) {
+        // Browser: nur online speichern, sonst Meldung
+        if (!navigator.onLine) { browserMessage(); return; }
+        fetch(offlineForm.action || location.href, {
+          method: "POST",
+          body: new URLSearchParams(pairs),
+          redirect: "follow",
+          headers: { "Accept": "text/html" },
+        }).then((resp) => {
+          if (resp.ok && !resp.url.includes("/auth/login")) {
+            location.replace(resp.url);
+          } else if (resp.url.includes("/auth/login")) {
+            location.href = resp.url;
+          } else {
+            resp.text().then((t) => {
+              const div = document.createElement("div");
+              div.textContent = t.trim().slice(0, 200);
+              bannerContent("<strong>\u26a0\ufe0f Speichern fehlgeschlagen:</strong> " + div.innerHTML);
+            });
+          }
+        }).catch(browserMessage);
+        return;
+      }
       if (!navigator.onLine) {
         const pending = queueOffline(offlineForm, offlineForm.dataset.offlineLabel);
         bannerContent(
@@ -444,14 +547,16 @@ document.addEventListener("DOMContentLoaded", () => {
       prepareOfflineAll().finally(() => { syncAllBtn.disabled = false; });
     });
   }
-  window.addEventListener("online", syncQueue);
-  window.addEventListener("focus", () => {
-    if (loadQueue().length && navigator.onLine) syncQueue();
-  });
-  updateBanner();
+  if (pwa) {
+    window.addEventListener("online", syncQueue);
+    window.addEventListener("focus", () => {
+      if (loadQueue().length && navigator.onLine) syncQueue();
+    });
+    updateBanner();
+  }
 });
 
-// ---------- Trainingspläne im Kurs per Drag & Drop sortieren ----------
+// ---------- Trainingspläne im Kurs sortieren (Reihenfolge via API speichern) ----------
 document.addEventListener("DOMContentLoaded", () => {
   const table = document.getElementById("plan-order-table");
   if (!table || !table.dataset.reorderUrl) return;
@@ -459,9 +564,9 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!tbody) return;
   const meta = document.querySelector('meta[name="csrf-token"]');
   const csrf = meta ? meta.content : "";
-  let dragged = null;
 
-  function persist() {
+  enablePointerSort(tbody, "tr[data-plan-id]", ".drag-handle", () => {
+    // Neue Reihenfolge ans Backend; Seite neu laden, damit die Nummern stimmen
     const order = Array.from(tbody.querySelectorAll("tr[data-plan-id]")).map(
       (tr) => parseInt(tr.dataset.planId, 10)
     );
@@ -475,29 +580,36 @@ document.addEventListener("DOMContentLoaded", () => {
         else alert("Sortierung konnte nicht gespeichert werden.");
       })
       .catch(() => alert("Sortierung konnte nicht gespeichert werden."));
-  }
+  });
+});
 
-  tbody.addEventListener("dragstart", (e) => {
-    const tr = e.target.closest("tr[data-plan-id]");
-    if (!tr) return;
-    dragged = tr;
-    tr.classList.add("dragging");
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+// ---------- Modal: nicht katalogisierte Übungen in den Katalog übernehmen ----------
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("transfer-modal");
+  if (!modal || modal.hasAttribute("data-bound")) return;
+  modal.setAttribute("data-bound", "1");
+  const form = modal.querySelector("form");
+
+  document.querySelectorAll("[data-transfer-open]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const d = btn.dataset;
+      // Vorschau befüllen + Werte als Hidden-Felder ans Formular geben
+      modal.querySelector("[data-tf-title]").textContent = d.title || "(ohne Titel)";
+      modal.querySelector("[data-tf-content]").textContent = d.content || "—";
+      modal.querySelector("[data-tf-location]").textContent = d.location || "—";
+      modal.querySelector("[data-tf-media]").textContent = d.media || "—";
+      modal.querySelector("[data-tf-remarks]").textContent = d.remarks || "—";
+      form.querySelector('[name="from_item"]').value = d.fromItem || "";
+      form.querySelector('[name="title"]').value = d.title || "";
+      form.querySelector('[name="content"]').value = d.content || "";
+      form.querySelector('[name="location"]').value = d.location || "";
+      form.querySelector('[name="media"]').value = d.media || "";
+      form.querySelector('[name="remarks"]').value = d.remarks || "";
+      form.querySelector('[name="laps"]').value = d.laps || "";
+      form.querySelector('[name="distance_m"]').value = d.distance || "";
+      modal.showModal();
+    });
   });
-  tbody.addEventListener("dragend", () => {
-    if (dragged) {
-      dragged.classList.remove("dragging");
-      dragged = null;
-      persist();
-    }
-  });
-  tbody.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    if (!dragged) return;
-    const over = e.target.closest("tr[data-plan-id]");
-    if (!over || over === dragged) return;
-    const rect = over.getBoundingClientRect();
-    const after = e.clientY > rect.top + rect.height / 2;
-    tbody.insertBefore(dragged, after ? over.nextSibling : over);
-  });
+  const closeBtn = modal.querySelector("[data-tf-close]");
+  if (closeBtn) closeBtn.addEventListener("click", () => modal.close());
 });
