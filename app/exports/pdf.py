@@ -38,7 +38,7 @@ class FooterCanvas(pdfcanvas.Canvas):
         self.drawRightString(width - 12 * mm, 7 * mm, f"{self._pageNumber}/{total}")
 
 
-def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
+def render_plan_pdf(plan, items, le_label: str = "", footer_center: str = "") -> bytes:
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -71,7 +71,7 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
         [[
             p(f"Zeit: {total} min", head),
             p(f"Thema: {theme}", head),
-            p(f"Übungseinheit: Nr. {plan_number}", head),
+            p(le_label, head),
         ]],
         colWidths=[45 * mm, 130 * mm, 98 * mm],
     )
@@ -140,13 +140,11 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
         story.append(Paragraph(_esc(" · ".join(sub_parts)), muted))
     story.append(Spacer(1, 4 * mm))
     story.append(table)
-    # Kursname unten in jedem Plan-Export (Einzell-Export)
-    course_name = plan["course_title"] if "course_title" in plan.keys() else ""
+    # Fusszeile: nur Kursname (+ Jahr) mittig und Seitenzahlen rechts;
+    # die linke Theme-Wiederholung entfaellt
     doc.build(
         story,
-        canvasmaker=lambda *a, **kw: FooterCanvas(
-            *a, footer_left=theme, footer_center=course_name, **kw
-        ),
+        canvasmaker=lambda *a, **kw: FooterCanvas(*a, footer_center=footer_center, **kw),
     )
     return buf.getvalue()
 
@@ -193,12 +191,12 @@ def render_course_pdf(course, plans_with_items) -> bytes:
 
     story = [Paragraph(_esc(course["title"]), title_style), Spacer(1, 3 * mm)]
 
-    gesamt = [[p("Einheit", body_bold), p("Thema", body_bold), p("Zeitansatz", body_bold)]]
-    for plan, items, number in plans_with_items:
+    gesamt = [[p("LE", body_bold), p("Thema", body_bold), p("Zeitansatz", body_bold)]]
+    for plan, items, le_full, le_short in plans_with_items:
         theme = plan["theme"] or plan["title"]
         gesamt.append(
             [
-                p(str(number)),
+                p(le_short),
                 p(theme),
                 p(f"{sum(i['duration_minutes'] for i in items)} min"),
             ]
@@ -222,7 +220,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
         "h2", parent=body_bold, fontSize=12, spaceBefore=4, spaceAfter=4)))
     story.append(gesamt_table)
 
-    for plan, items, number in plans_with_items:
+    for plan, items, le_full, le_short in plans_with_items:
         total = sum(i["duration_minutes"] for i in items)
         theme = plan["theme"] or plan["title"]
         story.append(PageBreak())
@@ -230,7 +228,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
             [[
                 p(f"Zeit: {total} min", body_bold),
                 p(f"Thema: {theme}", body_bold),
-                p(f"Übungseinheit: Nr. {number}", body_bold),
+                p(le_full, body_bold),
             ]],
             colWidths=[45 * mm, 130 * mm, 98 * mm],
         )
@@ -298,8 +296,12 @@ def render_course_pdf(course, plans_with_items) -> bytes:
         story.append(Spacer(1, 4 * mm))
         story.append(table)
 
+    # Fusszeile: Kursname (+ Jahr) mittig, Seitenzahlen rechts, links nichts
+    footer_center = " ".join(
+        part for part in (course["title"], course["course_year"] if "course_year" in course.keys() else "") if part
+    )
     doc.build(
         story,
-        canvasmaker=lambda *a, **kw: FooterCanvas(*a, footer_left=course["title"], **kw),
+        canvasmaker=lambda *a, **kw: FooterCanvas(*a, footer_center=footer_center, **kw),
     )
     return buf.getvalue()

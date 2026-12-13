@@ -42,8 +42,9 @@ def _page_setup(ws):
     ws.page_setup.orientation = "landscape"
     ws.page_setup.paperSize = 9
     ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    # Immer auf genau eine A4-Seite skalieren (notfalls mit Freiflaeche)
     ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 0
+    ws.page_setup.fitToHeight = 1
     ws.page_margins.left = 0.24
     ws.page_margins.right = 0
     ws.page_margins.top = 0.2
@@ -71,17 +72,17 @@ def _item_content(item) -> str:
     return "\n".join(parts)
 
 
-def _write_plan_sheet(ws, plan, items, plan_number: int | None, course_name: str = ""):
+def _write_plan_sheet(ws, plan, items, le_short: str = "", course_name: str = ""):
     total = sum(i["duration_minutes"] for i in items)
     theme = plan["theme"] or plan["title"]
     last_data_row = 2 + max(len(items), 1)
-    sheet_number_formula = plan_number is None
 
     _merge(ws, "B1:C1", "Thema", BOLD, CENTER, border=BOTTOM)
     _merge(ws, "D1:F1", theme, BOLD, CENTER, border=BOTTOM)
     _merge(ws, "K1:N1", "Übungseinheit", BOLD, CENTER, border=BOTTOM)
+    # Abgedeckte Lerneinheiten statt Uebungseinheitsnummer (z. B. "LE 1–2")
     num_cell = ws["O1"]
-    num_cell.value = "=_xlfn.SHEET()-1" if sheet_number_formula else plan_number
+    num_cell.value = f"LE {le_short}" if le_short else ""
     num_cell.font = Font(bold=False)
     num_cell.alignment = Alignment(wrap_text=True, horizontal="center")
     num_cell.border = BOTTOM
@@ -144,13 +145,12 @@ def _safe_sheet_title(name: str, used: set) -> str:
     return title
 
 
-def render_plan_xlsx(plan, items, plan_number: int = 1) -> bytes:
+def render_plan_xlsx(plan, items, le_short: str = "", course_name: str = "") -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Trainingsplan"
     # Kursname unten im Einzell-Export (Feld kommt via load_plan mit)
-    course_name = plan["course_title"] if "course_title" in plan.keys() else ""
-    _write_plan_sheet(ws, plan, items, plan_number, course_name)
+    _write_plan_sheet(ws, plan, items, le_short, course_name)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -166,7 +166,7 @@ def render_course_xlsx(course, plans_with_items) -> bytes:
     used.add("gesamtplan")
 
     ws.row_dimensions[2].height = 30.75
-    ws["B2"] = "Einheit"
+    ws["B2"] = "LE"
     ws["B2"].alignment = CENTER
     ws["B2"].fill = GRAY
     ws["C2"] = "Thema"
@@ -179,10 +179,10 @@ def render_course_xlsx(course, plans_with_items) -> bytes:
     _box_range(ws, "B2:K2")
 
     row = 3
-    for plan, items, number in plans_with_items:
+    for plan, items, le_full, le_short in plans_with_items:
         theme = plan["theme"] or plan["title"]
         _merge(ws, f"C{row}:J{row}", theme, NORM12, CONTENT_ALIGN)
-        ws[f"B{row}"] = number
+        ws[f"B{row}"] = le_short
         ws[f"B{row}"].font = BOLD12
         ws[f"B{row}"].alignment = CENTER
         ws[f"K{row}"] = sum(i["duration_minutes"] for i in items)
@@ -200,9 +200,9 @@ def render_course_xlsx(course, plans_with_items) -> bytes:
     _page_setup(ws)
     ws.print_area = f"B1:O{max(row - 1, 3)}"
 
-    for plan, items, _number in plans_with_items:
+    for plan, items, _le_full, le_short in plans_with_items:
         ws_unit = wb.create_sheet(_safe_sheet_title(plan["theme"] or plan["title"], used))
-        _write_plan_sheet(ws_unit, plan, items, None, course["title"])
+        _write_plan_sheet(ws_unit, plan, items, le_short, course["title"])
 
     buf = BytesIO()
     wb.save(buf)

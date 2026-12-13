@@ -41,6 +41,8 @@ def init_db(app):
         _migrate_course_shares(conn)
         _ensure_column(conn, "courses", "owner_id", "INTEGER REFERENCES users(id)")
         for col, ddl in (
+            ("course_year", "TEXT NOT NULL DEFAULT ''"),
+            ("course_time", "TEXT NOT NULL DEFAULT ''"),
             ("le_minutes", "INTEGER NOT NULL DEFAULT 45"),
             ("lane_length", "REAL"),
             ("lanes", "INTEGER"),

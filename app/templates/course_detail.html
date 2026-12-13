@@ -33,7 +33,7 @@
 </div>
 {% if course.owner_name %}<p class="muted">Besitzer: {{ course.owner_name }}{% if perm in ('view', 'export') %} · Freigabe für dich: {{ {'view':'Ansehen','export':'Export'}[perm] }}{% endif %}</p>{% endif %}
 {% if course.description %}<p>{{ course.description }}</p>{% endif %}
-{% if course.weekday %}<p class="muted">{{ course.weekday }}</p>{% endif %}
+{% if course.weekday or course.course_time %}<p class="muted">{{ course.weekday }}{% if course.course_time %}{% if course.weekday %} · {% endif %}{{ course.course_time }} Uhr{% endif %}</p>{% endif %}
 
 <section class="card settings-box">
   <h2>Gegebenheiten</h2>
@@ -45,6 +45,7 @@
       <tr><th>Anzahl Bahnen</th><td>{{ course.lanes if course.lanes else '—' }}</td></tr>
       <tr><th>Teilnehmerzahl</th><td>{{ course.participants if course.participants else '—' }}</td></tr>
       <tr><th>Trainerzahl</th><td>{{ course.trainers if course.trainers else '—' }}</td></tr>
+      <tr><th>Jahr(e)</th><td>{{ course.course_year or '—' }}</td></tr>
       <tr><th>LE-Berechnung</th><td>{{ {'rounded':'nur gerundet','exact':'nur exakt','both':'gerundet und exakt'}[course.le_preference] }} · Toleranz ±{{ course.le_tolerance | round | int }} %</td></tr>
     </tbody>
   </table>

@@ -113,7 +113,8 @@ def load_plan(db, plan_id, minimum: str = PERM_VIEW):
     """Liefert (Plan, None) bei Erfolg, sonst (None, Fehlerseite).
     Berechtigung gilt kursweit: der Plan erbt die Kurs-Freigabe."""
     plan = db.execute(
-        "SELECT p.*, c.title AS course_title, c.owner_id AS course_owner_id"
+        "SELECT p.*, c.title AS course_title, c.course_year AS course_year,"
+        " c.owner_id AS course_owner_id"
         " FROM training_plans p JOIN courses c ON c.id = p.course_id"
         " WHERE p.id = ?",
         (plan_id,),
