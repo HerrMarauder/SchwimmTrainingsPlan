@@ -69,6 +69,7 @@
         <td>{{ le.exact }} LE</td>
         {% endif %}
         <td class="actions">
+          <a class="btn btn-small btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus">▶</a>
           <a class="btn btn-small" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF</a>
           <a class="btn btn-small" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX</a>
           {% if can_edit %}

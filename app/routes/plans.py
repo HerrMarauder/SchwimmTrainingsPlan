@@ -136,6 +136,30 @@ def detail(plan_id: int):
     )
 
 
+@bp.route("/plans/<int:plan_id>/train")
+@login_required
+def train(plan_id: int):
+    # Vollbild-Trainingsmodus: fuehrt Schritt fuer Schritt durch den Plan
+    db = get_db()
+    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    if error:
+        return error
+    rows = db.execute(
+        "SELECT i.*, e.title AS exercise_title FROM plan_items i"
+        " LEFT JOIN exercises e ON e.id = i.exercise_id"
+        " WHERE i.plan_id = ? ORDER BY i.position, i.id",
+        (plan_id,),
+    ).fetchall()
+    items = [_as_dict_with_material_media(db, row) for row in rows]
+    course = db.execute(
+        "SELECT * FROM courses WHERE id = ?", (plan["course_id"],)
+    ).fetchone()
+    total = sum(i["duration_minutes"] for i in items)
+    return render_template(
+        "training_mode.html", plan=plan, items=items, total=total, course=course,
+    )
+
+
 @bp.route("/plans/<int:plan_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit(plan_id: int):
