@@ -69,7 +69,11 @@ bereits aufgerufene Pläne).
   (fließen in Export-Fußzeile und Dateinamen ein) werden ebenfalls erfasst. Daraus berechnen Trainingspläne automatisch
   **Strecke = Bahnen × Bahnenlänge** (bzw. umgekehrt) und den
   **Materialbedarf** aus den Materialanforderungen der Übungen
-  (Menge pro Teilnehmer und/oder pro Bahn). In der **Webansicht** (Plan und
+  (Menge pro Teilnehmer und/oder pro Bahn). Da Übungen nacheinander laufen,
+  zählt bei Geräten nur der **maximal gleichzeitige Bedarf** – nicht die Summe
+  über alle Planzeilen. **Verbrauchsmaterial** (im Materialkatalog
+  kennzeichnbar) wird dagegen über alle Einheiten **summiert**. In der
+  **Webansicht** (Plan und
   Übungskatalog) und in den **Exporten** (PDF und PNG) wird die
   Materialanforderung je Übung in Kurzfassung in der Spalte
   **Medien/Hilfsmittel** mitgeführt, z. B. "Pullbuoy; Brett: 1 je TN, 2 je Bahn".
@@ -81,10 +85,11 @@ bereits aufgerufene Pläne).
 - **Übungskatalog mit Bahnen/Strecke und Materialanforderungen**: Übungen
   speichern Standard-Bahnen und -Strecke als Hinweiswerte, die beim
   Übernehmen in einen Plan vorausgefüllt und dort angepasst werden können.
-  Materialanforderungen (Name, Menge pro Teilnehmer/Bahn) werden pro Plan
-  summiert. Beim Erstellen einer Übung kann Material frei eingetippt werden –
-  neue Namen landen automatisch im **Materialkatalog** (`/materials`), der die
-  zentrale Verwaltung (Benennen, Beschreiben, Löschen nur wenn unbenutzt)
+  Materialanforderungen (Name, Menge pro Teilnehmer/Bahn) fließen in den
+  Materialbedarf des Plans ein. Beim Erstellen einer Übung kann Material frei
+  eingetippt werden – neue Namen landen automatisch im **Materialkatalog**
+  (`/materials`), der die zentrale Verwaltung (Benennen, Beschreiben, Als
+  **Verbrauchsmaterial** kennzeichnen, Löschen nur wenn unbenutzt)
   übernimmt. Beim Einfügen aus dem Katalog-Dialog werden die Materialien mit
   angezeigt. Plan-Übungen ohne Katalogverknüpfung erscheinen im Reiter
   **"Nicht katalogisiert"** und lassen sich dort in einem Dialog mit Vorschau

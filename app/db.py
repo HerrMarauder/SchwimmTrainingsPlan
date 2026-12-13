@@ -53,6 +53,8 @@ def init_db(app):
         ):
             _ensure_column(conn, "courses", col, ddl)
         _backfill_course_owner(conn)
+        # Verbrauchsmaterial wird im Materialbedarf summiert, Geraete nur max. gleichzeitig
+        _ensure_column(conn, "materials", "is_consumable", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "exercises", "laps", "INTEGER")
         _ensure_column(conn, "exercises", "distance_m", "REAL")
         _ensure_column(conn, "plan_items", "laps", "INTEGER")

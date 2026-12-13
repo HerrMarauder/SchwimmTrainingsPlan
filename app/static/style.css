@@ -289,6 +289,8 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
 .tagcell { font-size: 0.8rem; color: var(--primary-dark); }
 
 .role-badge { padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; background: rgba(255,255,255,0.2); text-transform: capitalize; }
+/* Kennzeichnung Verbrauchsmaterial im Materialbedarf */
+.badge-muted { padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.72rem; border: 1px solid var(--border); opacity: 0.8; white-space: nowrap; }
 
 .login-page { display: grid; place-items: center; min-height: 100vh; background: linear-gradient(160deg, var(--primary), var(--primary-dark)); }
 .login-card { background: #fff; border-radius: 14px; padding: 2rem; width: 360px; max-width: 92vw; }

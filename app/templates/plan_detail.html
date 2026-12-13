@@ -42,7 +42,7 @@
     <tbody>
     {% for m in material_requirements %}
       <tr>
-        <td>{{ m.name }}</td>
+        <td>{{ m.name }}{% if m.consumable %} <span class="badge-muted" title="Verbrauchsmaterial wird über alle Einheiten summiert">Verbrauch</span>{% endif %}</td>
         <td>{{ m.needed_str }}</td>
         <td class="muted">{{ m.basis or '—' }}</td>
       </tr>
