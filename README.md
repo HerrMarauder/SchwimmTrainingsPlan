@@ -70,8 +70,21 @@ Die Web-App ist für Smartphones optimiert (Mobile Web View): kompakte Navigatio
  Service-Worker verfügbar.
 
 Die App ist eine installierbare PWA: In Chrome/Android → Menü →
-„Zum Startbildschirm hinzufügen“. Bereits aufgerufene Trainingspläne werden
-lokal gecacht und sind offline lesbar; Änderungen brauchen eine Verbindung.
+„Zum Startbildschirm hinzufügen“.
+
+**Offline nutzen:** Bereits einmal aufgerufene Trainingspläne werden lokal
+gespeichert und sind offline lesbar. Der Plan-Editor lässt sich auch offline
+bearbeiten: Änderungen werden lokal vorgehalten (gelbes Banner) und
+automatisch synchronisiert, sobald wieder eine Verbindung besteht
+(auch beim nächsten Öffnen der App).
+
+**Grenzen der Offline-Funktion:**
+- Offline verfügbar sind nur Pläne/Seiten, die man zuvor online geöffnet hat
+- Die Synchronisierung benötigt eine noch gültige Anmeldung (bis zu 12 h)
+- Bei gleichzeitigen Änderungen durch mehrere Personen gewinnt der letzte
+  gespeicherte Stand
+- Übungen aus dem Katalog lassen sich offline nur aus dem bereits geladenen
+  Formular übernehmen, nicht neu nachschlagen
 
 ## Konfiguration (`.env`)
 

@@ -3,8 +3,10 @@
 {% block content %}
 <h1>{{ 'Trainingsplan bearbeiten' if plan else 'Neuer Trainingsplan' }}</h1>
 {% if course and course.title %}<p class="muted">Kurs: {{ course.title }}</p>{% endif %}
-<form method="post" class="stack-form">
+<form method="post" class="stack-form" data-offline-sync
+      data-offline-label="{{ plan.title or 'Neuer Trainingsplan' }}">
   <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <p class="muted">💡 Dieser Plan lässt sich auch offline bearbeiten: Änderungen werden lokal gespeichert und automatisch synchronisiert, sobald wieder eine Verbindung besteht.</p>
   <div class="row-grid-3">
     <label>Titel
       <input name="title" value="{{ plan.title if plan else '' }}" required>
