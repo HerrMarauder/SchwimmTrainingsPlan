@@ -2,7 +2,7 @@ from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from ..auth import login_required, role_required
 from ..db import get_db
-from ..helpers import set_exercise_tags, tags_for_exercise
+from ..helpers import media_with_materials, set_exercise_tags, tags_for_exercise
 
 bp = Blueprint("exercises", __name__, url_prefix="/exercises")
 
@@ -70,7 +70,11 @@ def index():
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
     query += " ORDER BY e.title COLLATE NOCASE"
-    exercises = db.execute(query, params).fetchall()
+    # Medien-Spalte im Katalog inkl. Materialkurzfassung (wie in Plan/Exporten)
+    exercises = [
+        {**dict(row), "media": media_with_materials(db, row["media"], row["id"])}
+        for row in db.execute(query, params).fetchall()
+    ]
 
     categories = db.execute(
         "SELECT c.*, (SELECT COUNT(*) FROM exercises e WHERE e.category_id = c.id) AS cnt"

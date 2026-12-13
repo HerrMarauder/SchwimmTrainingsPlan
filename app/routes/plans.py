@@ -11,6 +11,7 @@ from ..helpers import (
     le_deviation_pct,
     le_exact,
     le_rounded,
+    media_with_materials,
     set_plan_tags,
     tags_for_plan,
 )
@@ -334,28 +335,9 @@ def _plan_number(db, plan) -> int:
 def _item_media_with_materials(db, row):
     # Kurzfassung der Materialanforderung an die Medien-Spalte haengen,
     # damit Exporte den Bedarf direkt in der Tabellenzeile zeigen
-    media = (row["media"] or "").strip()
     if not row["exercise_id"]:
-        return media
-    mats = db.execute(
-        "SELECT COALESCE(m.name, em.name) AS name, em.per_participant, em.per_lane"
-        " FROM exercise_materials em LEFT JOIN materials m ON m.id = em.material_id"
-        " WHERE em.exercise_id = ?",
-        (row["exercise_id"],),
-    ).fetchall()
-    parts = []
-    for m in mats:
-        bits = []
-        if m["per_participant"]:
-            bits.append(f"{m['per_participant']:g} je TN")
-        if m["per_lane"]:
-            bits.append(f"{m['per_lane']:g} je Bahn")
-        if bits:
-            parts.append(f"{m['name']}: {', '.join(bits)}")
-    if not parts:
-        return media
-    summary = "; ".join(parts)
-    return f"{media}; {summary}" if media else summary
+        return (row["media"] or "").strip()
+    return media_with_materials(db, row["media"], row["exercise_id"])
 
 
 def _as_dict_with_material_media(db, row):
