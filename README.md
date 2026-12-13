@@ -64,6 +64,11 @@ Reverse Proxy**. Der bereits vorhandene Reverse Proxy zeigt einfach auf Port 808
 
 ## Mobile Zugang (Android)
 
+Die Web-App ist für Smartphones optimiert (Mobile Web View): kompakte Navigation,
+ horizontal scrollbare Tabellen, große Touch-Flächen. Als PWA installierbar
+ („Zum Startbildschirm hinzufügen"), Pläne sind offline über den
+ Service-Worker verfügbar.
+
 Die App ist eine installierbare PWA: In Chrome/Android → Menü →
 „Zum Startbildschirm hinzufügen“. Bereits aufgerufene Trainingspläne werden
 lokal gecacht und sind offline lesbar; Änderungen brauchen eine Verbindung.

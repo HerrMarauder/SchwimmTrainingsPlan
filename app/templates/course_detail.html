@@ -31,6 +31,7 @@
 <section>
   <h2>Gesamtplan – Lerneinheiten</h2>
   <p class="muted">Jede Lerneinheit ist ein Trainingsplan: Thema und Zeitumfang ergeben sich aus dem Plan (bzw. dessen Übungseinträgen).</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Nr.</th><th>Thema</th><th>Datum</th><th>Zeitumfang</th><th></th></tr></thead>
     <tbody>
@@ -59,6 +60,7 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% if plans %}
   <p class="muted">Summe: {{ plans | sum(attribute='item_minutes') }} Minuten in {{ plans | length }} Lerneinheiten</p>
   {% endif %}
@@ -69,6 +71,7 @@
   <h2>Freigaben</h2>
   <p class="muted">Andere Benutzer können eigene Kurse sehen/bearbeiten, wenn sie hier freigegeben sind. Admins und Kursadmins haben ohnehin Zugriff auf alle Kurse.</p>
   {% if shares %}
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Benutzer</th><th>Berechtigung</th><th></th></tr></thead>
     <tbody>
@@ -92,6 +95,7 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="muted">Noch keine Freigaben.</p>
   {% endif %}

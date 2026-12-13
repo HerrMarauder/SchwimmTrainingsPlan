@@ -22,7 +22,8 @@
   {% if plan.plan_date %} · {{ plan.plan_date }}{% endif %}
 </p>
 
-<table class="plan-table">
+<div class="table-wrap">
+  <table class="plan-table">
   <thead>
     <tr>
       <th class="col-zeit">Zeit<br><span class="plan-total">{{ total }} Min.</span></th>
@@ -51,4 +52,5 @@
   {% endfor %}
   </tbody>
 </table>
+  </div>
 {% endblock %}

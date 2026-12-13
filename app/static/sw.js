@@ -1,4 +1,4 @@
-const CACHE = "schwimmplaner-v1";
+const CACHE = "schwimmplaner-v2";
 const APP_SHELL = [
   "/static/style.css",
   "/static/app.js",

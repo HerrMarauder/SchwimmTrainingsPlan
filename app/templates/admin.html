@@ -21,6 +21,7 @@
 
 <section>
   <h2>System</h2>
+  <div class="table-wrap">
   <table class="data-table">
     <tbody>
       <tr><th>Kurse</th><td>{{ stats.courses }}</td></tr>
@@ -30,5 +31,6 @@
       <tr><th>OIDC (PocketID)</th><td>{{ 'Konfiguriert' if oidc_configured else 'Nicht konfiguriert' }}</td></tr>
     </tbody>
   </table>
+  </div>
 </section>
 {% endblock %}

@@ -15,7 +15,8 @@
 </p>
 
 {% if custom %}
-<table class="data-table">
+<div class="table-wrap">
+  <table class="data-table">
   <thead><tr><th>Name</th><th>Schlüssel</th><th>Vorschau</th><th>Typ</th><th></th></tr></thead>
   <tbody>
   {% for s in custom %}
@@ -40,6 +41,7 @@
   {% endfor %}
   </tbody>
 </table>
+  </div>
 {% else %}
 <p class="muted">Noch keine eigenen Farbschemata vorhanden.</p>
 {% endif %}
