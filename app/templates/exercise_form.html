@@ -19,6 +19,13 @@
   <label>Bemerkungen
     <textarea name="remarks" rows="2">{{ exercise.remarks if exercise else '' }}</textarea>
   </label>
+  <label>Einsatzbereich
+    <select name="scope">
+      <option value="praxis" {{ 'selected' if not exercise or exercise.scope == 'praxis' }}>Praxis (Schwimmhalle)</option>
+      <option value="theorie" {{ 'selected' if exercise and exercise.scope == 'theorie' }}>Theorie (Raum)</option>
+      <option value="beides" {{ 'selected' if exercise and exercise.scope == 'beides' }}>Theorie &amp; Praxis</option>
+    </select>
+  </label>
 
   <fieldset class="settings-box">
     <legend>Bahnen &amp; Strecke (Hinweiswerte für Pläne)</legend>

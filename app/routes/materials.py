@@ -5,17 +5,37 @@ from ..db import get_db
 
 bp = Blueprint("materials", __name__, url_prefix="/materials")
 
+SCOPES = ("praxis", "theorie", "beides")
+
+
+def _scope_from_form():
+    # Bereich Theorie/Praxis; unbekannte Werte fallen auf Praxis zurueck
+    scope = request.form.get("scope", "praxis").strip()
+    return scope if scope in SCOPES else "praxis"
+
 
 @bp.route("/")
 @role_required("trainer")
 def index():
     db = get_db()
-    materials = db.execute(
+    scope = request.args.get("scope", "").strip()
+    if scope not in SCOPES:
+        scope = ""
+    query = (
         "SELECT m.*,"
         " (SELECT COUNT(*) FROM exercise_materials em WHERE em.material_id = m.id) AS usage_count"
-        " FROM materials m ORDER BY m.name COLLATE NOCASE"
-    ).fetchall()
-    return render_template("materials.html", materials=materials)
+        " FROM materials m"
+    )
+    params = []
+    # Bereichsfilter: Theorie/Praxis getrennt arbeitbar
+    if scope == "beides":
+        query += " WHERE m.scope = 'beides'"
+    elif scope:
+        query += " WHERE m.scope IN (?, 'beides')"
+        params.append(scope)
+    query += " ORDER BY m.name COLLATE NOCASE"
+    materials = db.execute(query, params).fetchall()
+    return render_template("materials.html", materials=materials, current_scope=scope)
 
 
 @bp.route("/new", methods=["POST"])
@@ -31,8 +51,8 @@ def create():
     else:
         is_consumable = 1 if request.form.get("is_consumable") == "on" else 0
         db.execute(
-            "INSERT INTO materials (name, description, is_consumable) VALUES (?, ?, ?)",
-            (name, description, is_consumable),
+            "INSERT INTO materials (name, description, is_consumable, scope) VALUES (?, ?, ?, ?)",
+            (name, description, is_consumable, _scope_from_form()),
         )
         db.commit()
     return redirect(url_for("materials.index"))
@@ -57,8 +77,8 @@ def edit(material_id: int):
         )
         is_consumable = 1 if request.form.get("is_consumable") == "on" else 0
         db.execute(
-            "UPDATE materials SET name = ?, description = ?, is_consumable = ? WHERE id = ?",
-            (name, description, is_consumable, material_id),
+            "UPDATE materials SET name = ?, description = ?, is_consumable = ?, scope = ? WHERE id = ?",
+            (name, description, is_consumable, _scope_from_form(), material_id),
         )
         db.commit()
     return redirect(url_for("materials.index"))

@@ -7,8 +7,13 @@ bereits aufgerufene Pläne).
 ## Funktionen
 
 - **Ordnersystem** – beliebig verschachtelte Ordner, Kurse werden Ordnern zugeordnet
-- **Kurse** mit **Gesamtplan**: Lerneinheiten mit Thema und Zeitumfang
-- **Übungskatalog**: Inhalt, Ort, Medien/Hilfsmittel, Bemerkungen, Kategorien, Tags
+- **Kurse** mit **Gesamtplan**: Lerneinheiten mit Thema und Zeitumfang; neben
+  Praxis-Einheiten auch **Theorie-Einheiten** (ohne Bahnen/Strecke, im Kurs
+  gemischt sortierbar, mit Badge gekennzeichnet)
+- **Übungskatalog**: Inhalt, Ort, Medien/Hilfsmittel, Bemerkungen, Kategorien, Tags;
+  Übungen und Materialien tragen einen **Einsatzbereich** (Praxis / Theorie /
+  Theorie & Praxis) und sind danach filterbar – Plan-Editoren bieten nur passende
+  Übungen an
 - **Trainingspläne** pro Kurs, Darstellung wie Vorlage (Zeit / Thema / Inhalte-Übung /
   Ort / Medien-Hilfsmittel / Bemerkungen), Übungen über **„Aus Katalog wählen"** in einem
   Dialog mit Details und Mehrfachauswahl einfügen

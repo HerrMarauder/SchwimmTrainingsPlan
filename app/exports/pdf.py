@@ -38,6 +38,14 @@ class FooterCanvas(pdfcanvas.Canvas):
         self.drawRightString(width - 12 * mm, 7 * mm, f"{self._pageNumber}/{total}")
 
 
+def _theme_label(plan) -> str:
+    # Theorie-Einheiten im Export kenntlich machen
+    theme = plan["theme"] or plan["title"]
+    if plan["unit_type"] == "theorie":
+        theme += " (Theorie)"
+    return theme
+
+
 def render_plan_pdf(plan, items, le_label: str = "", footer_center: str = "") -> bytes:
     buf = BytesIO()
     doc = SimpleDocTemplate(
@@ -51,7 +59,7 @@ def render_plan_pdf(plan, items, le_label: str = "", footer_center: str = "") ->
         author="Schwimmplaner",
     )
     total = sum(i["duration_minutes"] for i in items)
-    theme = plan["theme"] or plan["title"]
+    theme = _theme_label(plan)
 
     body = ParagraphStyle("body", fontName="Helvetica", fontSize=9, leading=12)
     head = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=10, leading=13)
@@ -193,7 +201,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
 
     gesamt = [[p("LE", body_bold), p("Thema", body_bold), p("Zeitansatz", body_bold)]]
     for plan, items, le_full, le_short in plans_with_items:
-        theme = plan["theme"] or plan["title"]
+        theme = _theme_label(plan)
         gesamt.append(
             [
                 p(le_short),
@@ -222,7 +230,7 @@ def render_course_pdf(course, plans_with_items) -> bytes:
 
     for plan, items, le_full, le_short in plans_with_items:
         total = sum(i["duration_minutes"] for i in items)
-        theme = plan["theme"] or plan["title"]
+        theme = _theme_label(plan)
         story.append(PageBreak())
         header_line = Table(
             [[

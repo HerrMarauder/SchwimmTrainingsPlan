@@ -15,6 +15,7 @@
     {% endif %}
     {% if can_edit %}
     <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan (Lerneinheit)</a>
+    <a class="btn" href="{{ url_for('plans.create', course_id=course.id, type='theorie') }}">+ Theorie-Einheit</a>
     {% endif %}
     <form class="inline" method="post" action="{{ url_for('courses.duplicate', course_id=course.id) }}">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
@@ -67,6 +68,7 @@
       <tr data-plan-id="{{ plan.id }}">
         <td class="drag-handle" title="Ziehen zum Sortieren">{% if can_edit %}⠿ {{ loop.index }}{% else %}{{ loop.index }}{% endif %}</td>
         <td><a href="{{ url_for('plans.detail', plan_id=plan.id) }}"><strong>{{ plan.theme or plan.title }}</strong></a>
+            {% if plan.unit_type == 'theorie' %} <span class="badge-muted">Theorie</span>{% endif %}
             {% if plan.theme and plan.title != plan.theme %}<div class="muted">{{ plan.title }}</div>{% endif %}</td>
         <td>{{ plan.plan_date or '—' }}</td>
         <td>{{ le.minutes }} Min.</td>
@@ -108,6 +110,7 @@
     Summe: {{ total_minutes }} Minuten in {{ plans | length }} Lerneinheiten
     {% if course.le_preference in ('both', 'rounded') %} · gesamt gerundet: {% if le_total.rounded is not none %}{{ le_total.rounded }} LE{% else %}außerhalb Toleranz{% endif %}{% endif %}
     {% if course.le_preference in ('both', 'exact') %} · gesamt exakt: {{ le_total.exact }} LE{% endif %}
+    {% if theory_minutes %} · davon Theorie: {{ theory_minutes }} Minuten ({{ le_theory.exact }} LE exakt{% if course.le_preference in ('both', 'rounded') and le_theory.rounded is not none %}, {{ le_theory.rounded }} LE gerundet{% endif %}){% endif %}
   </p>
   {% endif %}
 </section>
@@ -287,7 +290,7 @@
       {% for plan in plans %}
       <label class="plan-select-row">
         <input type="checkbox" name="plan_ids" value="{{ plan.id }}" data-date="{{ plan.plan_date or '' }}">
-        <span class="plan-select-title">{{ plan.theme or plan.title }}</span>
+        <span class="plan-select-title">{{ plan.theme or plan.title }}{% if plan.unit_type == 'theorie' %} <span class="badge-muted">Theorie</span>{% endif %}</span>
         <span class="plan-select-date">{{ plan.plan_date or '–' }}</span>
       </label>
       {% else %}

@@ -125,6 +125,10 @@ label input, label select, label textarea { margin-top: 0.25rem; font-weight: 40
   grid-template-columns: 24px 60px 1.1fr 2.2fr 0.8fr 0.9fr 0.9fr 55px 78px 1.1fr 40px;
   align-items: start;
 }
+/* Theorie-Einheiten ohne Bahnen/Strecke: zwei Spalten weniger */
+.plan-row.theory {
+  grid-template-columns: 24px 60px 1.1fr 2.2fr 0.8fr 0.9fr 0.9fr 1.1fr 40px;
+}
 .tabbar { display: flex; gap: 0.4rem; margin: 0.8rem 0; flex-wrap: wrap; }
 .tabbar .tab {
   padding: 0.45rem 1rem;

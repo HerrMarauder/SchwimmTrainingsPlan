@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS exercises (
     media TEXT NOT NULL DEFAULT '',
     remarks TEXT NOT NULL DEFAULT '',
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    scope TEXT NOT NULL DEFAULT 'praxis',
     laps INTEGER,
     distance_m REAL,
     created_by INTEGER REFERENCES users(id),
@@ -149,6 +150,7 @@ CREATE TABLE IF NOT EXISTS training_plans (
     title TEXT NOT NULL,
     theme TEXT NOT NULL DEFAULT '',
     plan_date TEXT NOT NULL DEFAULT '',
+    unit_type TEXT NOT NULL DEFAULT 'praxis',
     total_duration INTEGER NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0,
     created_by INTEGER REFERENCES users(id),
@@ -184,6 +186,7 @@ CREATE TABLE IF NOT EXISTS materials (
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
     description TEXT NOT NULL DEFAULT '',
     is_consumable INTEGER NOT NULL DEFAULT 0,
+    scope TEXT NOT NULL DEFAULT 'praxis',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

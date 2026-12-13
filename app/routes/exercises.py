@@ -34,6 +34,9 @@ def index():
     category_id = request.args.get("category", type=int)
     tag = request.args.get("tag", "").strip()
     tab = request.args.get("tab", "katalog")
+    scope = request.args.get("scope", "").strip()
+    if scope not in ("praxis", "theorie", "beides"):
+        scope = ""
 
     # "Nicht katalogisiert": Planzeilen ohne exercise_id, gruppiert nach
     # Inhalt, damit der Nutzer sie einmal geordnet in den Katalog übernehmen kann
@@ -67,6 +70,12 @@ def index():
             "e.id IN (SELECT et.exercise_id FROM exercise_tags et JOIN tags t ON t.id = et.tag_id WHERE t.name = ? COLLATE NOCASE)"
         )
         params.append(tag)
+    # Bereichsfilter: Theorie/Praxis getrennt arbeitbar
+    if scope == "beides":
+        conditions.append("e.scope = 'beides'")
+    elif scope:
+        conditions.append("e.scope IN (?, 'beides')")
+        params.append(scope)
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
     query += " ORDER BY e.title COLLATE NOCASE"
@@ -92,6 +101,7 @@ def index():
         search=search,
         current_category=category_id,
         current_tag=tag,
+        current_scope=scope,
         tab=tab,
         unassigned=unassigned,
     )
@@ -178,6 +188,9 @@ def _save(db, exercise_id):
             category_id = db.execute(
                 "INSERT INTO categories (name) VALUES (?)", (new_category,)
             ).lastrowid
+    scope = request.form.get("scope", "praxis").strip()
+    if scope not in ("praxis", "theorie", "beides"):
+        scope = "praxis"
     values = (
         title,
         request.form.get("content", "").strip(),
@@ -185,21 +198,22 @@ def _save(db, exercise_id):
         request.form.get("media", "").strip(),
         request.form.get("remarks", "").strip(),
         category_id,
+        scope,
         _parse_number(request.form.get("laps"), integer=True),
         _parse_number(request.form.get("distance_m")),
     )
     if exercise_id is None:
         cur = db.execute(
             "INSERT INTO exercises (title, content, location, media, remarks,"
-            " category_id, laps, distance_m, created_by)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " category_id, scope, laps, distance_m, created_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (*values, g.user["id"]),
         )
         exercise_id = cur.lastrowid
     else:
         db.execute(
             "UPDATE exercises SET title = ?, content = ?, location = ?, media = ?,"
-            " remarks = ?, category_id = ?, laps = ?, distance_m = ?,"
+            " remarks = ?, category_id = ?, scope = ?, laps = ?, distance_m = ?,"
             " updated_at = datetime('now') WHERE id = ?",
             (*values, exercise_id),
         )
