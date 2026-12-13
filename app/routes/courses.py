@@ -267,6 +267,50 @@ def detail(course_id: int):
     )
 
 
+@bp.route("/<int:course_id>/duplicate", methods=["POST"])
+@login_required
+def duplicate(course_id: int):
+    # Kurs inkl. aller Trainingsplaene duplizieren (ohne Freigaben),
+    # neuer Besitzer ist der aktuelle Nutzer
+    db = get_db()
+    course, error = load_course(db, course_id, PERM_VIEW)
+    if error:
+        return error
+    new_id = db.execute(
+        "INSERT INTO courses (title, description, folder_id, weekday, le_minutes,"
+        " lane_length, lanes, participants, trainers, le_preference, le_tolerance,"
+        " created_by, owner_id)"
+        " SELECT title || ' (Kopie)', description, folder_id, weekday, le_minutes,"
+        " lane_length, lanes, participants, trainers, le_preference, le_tolerance, ?, ?"
+        " FROM courses WHERE id = ?",
+        (g.user["id"], g.user["id"], course_id),
+    ).lastrowid
+    for plan in db.execute(
+        "SELECT * FROM training_plans WHERE course_id = ? ORDER BY position, id",
+        (course_id,),
+    ).fetchall():
+        new_plan_id = db.execute(
+            "INSERT INTO training_plans (course_id, title, theme, plan_date,"
+            " total_duration, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (new_id, plan["title"], plan["theme"], plan["plan_date"],
+             plan["total_duration"], plan["position"], g.user["id"]),
+        ).lastrowid
+        db.execute(
+            "INSERT INTO plan_items (plan_id, exercise_id, position, duration_minutes,"
+            " laps, distance_m, title, content, location, media, remarks)"
+            " SELECT ?, exercise_id, position, duration_minutes, laps, distance_m,"
+            " title, content, location, media, remarks FROM plan_items WHERE plan_id = ?",
+            (new_plan_id, plan["id"]),
+        )
+        db.execute(
+            "INSERT OR IGNORE INTO plan_tags (plan_id, tag_id)"
+            " SELECT ?, tag_id FROM plan_tags WHERE plan_id = ?",
+            (new_plan_id, plan["id"]),
+        )
+    db.commit()
+    return redirect(url_for("courses.detail", course_id=new_id))
+
+
 @bp.route("/<int:course_id>/delete", methods=["POST"])
 @login_required
 def delete(course_id: int):

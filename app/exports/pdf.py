@@ -9,10 +9,11 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, 
 
 
 class FooterCanvas(pdfcanvas.Canvas):
-    def __init__(self, *args, footer_left: str = "", **kwargs):
+    def __init__(self, *args, footer_left: str = "", footer_center: str = "", **kwargs):
         super().__init__(*args, **kwargs)
         self._saved_page_states = []
         self._footer_left = footer_left
+        self._footer_center = footer_center
 
     def showPage(self):
         self._saved_page_states.append(dict(self.__dict__))
@@ -31,6 +32,9 @@ class FooterCanvas(pdfcanvas.Canvas):
         self.setFillColor(colors.HexColor("#444444"))
         width = self._pagesize[0]
         self.drawString(12 * mm, 7 * mm, self._footer_left)
+        if self._footer_center:
+            # Kursname mittig in der Fusszeile aller Plan-Exporte
+            self.drawCentredString(width / 2, 7 * mm, self._footer_center)
         self.drawRightString(width - 12 * mm, 7 * mm, f"{self._pageNumber}/{total}")
 
 
@@ -136,7 +140,14 @@ def render_plan_pdf(plan, items, plan_number: int = 1) -> bytes:
         story.append(Paragraph(_esc(" · ".join(sub_parts)), muted))
     story.append(Spacer(1, 4 * mm))
     story.append(table)
-    doc.build(story, canvasmaker=lambda *a, **kw: FooterCanvas(*a, footer_left=theme, **kw))
+    # Kursname unten in jedem Plan-Export (Einzell-Export)
+    course_name = plan["course_title"] if "course_title" in plan.keys() else ""
+    doc.build(
+        story,
+        canvasmaker=lambda *a, **kw: FooterCanvas(
+            *a, footer_left=theme, footer_center=course_name, **kw
+        ),
+    )
     return buf.getvalue()
 
 

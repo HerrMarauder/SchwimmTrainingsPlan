@@ -8,12 +8,19 @@
 </p>
 <div class="page-head">
   <h1>{{ course.title }}</h1>
-  {% if can_edit %}
+  {% if can_export or can_edit %}
   <div>
+    {% if can_export %}
+    <button type="button" class="btn" data-bulk-export-open>Alle exportieren …</button>
+    {% endif %}
+    {% if can_edit %}
     <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan (Lerneinheit)</a>
-    <a class="btn" href="{{ url_for('plans.export_course_pdf', course_id=course.id) }}">Alle als PDF</a>
-    <a class="btn" href="{{ url_for('plans.export_course_xlsx', course_id=course.id) }}">Alle als XLSX</a>
-    {% if perm == 'owner' %}<a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>{% endif %}
+    {% endif %}
+    <form class="inline" method="post" action="{{ url_for('courses.duplicate', course_id=course.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+      <button class="btn" type="submit">Duplizieren</button>
+    </form>
+    {% if can_edit and perm == 'owner' %}<a class="btn" href="{{ url_for('courses.edit', course_id=course.id) }}">Kurs bearbeiten</a>{% endif %}
     {% if can_manage %}
     <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}" class="inline"
           onsubmit="return confirm('Kurs inkl. aller Trainingspläne wirklich löschen?')">
@@ -71,9 +78,14 @@
         <td class="actions">
           <a class="btn btn-small btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus">▶</a>
           {% if can_export or can_edit %}
-          <a class="btn btn-small" href="{{ url_for('plans.export_pdf', plan_id=plan.id) }}">PDF</a>
-          <a class="btn btn-small" href="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">XLSX</a>
+          <button type="button" class="btn btn-small" data-export-open
+                  data-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id) }}"
+                  data-xlsx-url="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">Export</button>
           {% endif %}
+          <form class="inline" method="post" action="{{ url_for('plans.duplicate', plan_id=plan.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+            <button class="btn btn-small" type="submit" title="Trainingsplan duplizieren">Duplizieren</button>
+          </form>
           {% if can_edit %}
           <a class="btn btn-small" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
           <form class="inline" method="post" action="{{ url_for('plans.delete', plan_id=plan.id) }}"
@@ -242,5 +254,47 @@
     </form>
   </dialog>
 </section>
+{% endif %}
+
+{% if can_export or can_edit %}
+<dialog id="export-modal" class="modal">
+  <h2>Exportieren</h2>
+  <p class="muted">Format für den Export wählen:</p>
+  <div class="row-actions">
+    <a class="btn btn-primary" data-export-link="pdf" href="#">PDF</a>
+    <a class="btn btn-primary" data-export-link="xlsx" href="#">XLSX</a>
+    <button type="button" class="btn" data-export-close>Abbrechen</button>
+  </div>
+</dialog>
+
+<dialog id="bulk-export-modal" class="modal">
+  <h2>Kurs exportieren</h2>
+  <p class="muted">Format wählen und optional nur einen Teil der Trainingspläne exportieren (ohne Auswahl: alle).</p>
+  <form method="post" action="{{ url_for('plans.export_selected', course_id=course.id) }}" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+    <label class="inline-label">Format
+      <select name="format">
+        <option value="pdf">PDF (eine Seite je Plan)</option>
+        <option value="xlsx">XLSX (ein Blatt je Plan)</option>
+      </select>
+    </label>
+    <div class="catalog-list">
+      {% for plan in plans %}
+      <label class="catalog-item">
+        <input type="checkbox" name="plan_ids" value="{{ plan.id }}">
+        <span class="catalog-info"><strong>{{ plan.theme or plan.title }}</strong>
+          <span class="muted">{{ plan.plan_date or '' }}</span>
+        </span>
+      </label>
+      {% else %}
+      <p class="muted" style="padding: 0.6rem">Keine Trainingspläne vorhanden.</p>
+      {% endfor %}
+    </div>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit">Exportieren</button>
+      <button type="button" class="btn" data-bulk-export-close>Abbrechen</button>
+    </div>
+  </form>
+</dialog>
 {% endif %}
 {% endblock %}

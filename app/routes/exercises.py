@@ -248,6 +248,37 @@ def _save(db, exercise_id):
     return redirect(url_for("exercises.index"))
 
 
+@bp.route("/<int:exercise_id>/duplicate", methods=["POST"])
+@role_required("trainer")
+def duplicate(exercise_id: int):
+    # Kataloguebung inkl. Tags und Materialanforderungen kopieren
+    db = get_db()
+    exercise = db.execute("SELECT * FROM exercises WHERE id = ?", (exercise_id,)).fetchone()
+    if exercise is None:
+        return "Übung nicht gefunden.", 404
+    new_id = db.execute(
+        "INSERT INTO exercises (title, content, location, media, remarks,"
+        " category_id, laps, distance_m, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (exercise["title"] + " (Kopie)", exercise["content"], exercise["location"],
+         exercise["media"], exercise["remarks"], exercise["category_id"],
+         exercise["laps"], exercise["distance_m"], g.user["id"]),
+    ).lastrowid
+    db.execute(
+        "INSERT OR IGNORE INTO exercise_tags (exercise_id, tag_id)"
+        " SELECT ?, tag_id FROM exercise_tags WHERE exercise_id = ?",
+        (new_id, exercise_id),
+    )
+    db.execute(
+        "INSERT INTO exercise_materials (exercise_id, material_id, name,"
+        " per_participant, per_lane, position)"
+        " SELECT ?, material_id, name, per_participant, per_lane, position"
+        " FROM exercise_materials WHERE exercise_id = ?",
+        (new_id, exercise_id),
+    )
+    db.commit()
+    return redirect(url_for("exercises.index"))
+
+
 @bp.route("/<int:exercise_id>/delete", methods=["POST"])
 @role_required("trainer")
 def delete(exercise_id: int):

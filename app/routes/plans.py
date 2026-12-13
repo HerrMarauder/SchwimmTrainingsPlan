@@ -281,6 +281,40 @@ def _save_plan(db, course_id, plan_id):
     return redirect(url_for("plans.detail", plan_id=plan_id))
 
 
+@bp.route("/plans/<int:plan_id>/duplicate", methods=["POST"])
+@login_required
+def duplicate(plan_id: int):
+    # Trainingsplan im selben Kurs duplizieren, ans Ende sortiert
+    db = get_db()
+    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    if error:
+        return error
+    nxt = db.execute(
+        "SELECT COALESCE(MAX(position), 0) + 1 AS p FROM training_plans WHERE course_id = ?",
+        (plan["course_id"],),
+    ).fetchone()["p"]
+    new_id = db.execute(
+        "INSERT INTO training_plans (course_id, title, theme, plan_date,"
+        " total_duration, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (plan["course_id"], plan["title"] + " (Kopie)", plan["theme"],
+         plan["plan_date"], plan["total_duration"], nxt, g.user["id"]),
+    ).lastrowid
+    db.execute(
+        "INSERT INTO plan_items (plan_id, exercise_id, position, duration_minutes,"
+        " laps, distance_m, title, content, location, media, remarks)"
+        " SELECT ?, exercise_id, position, duration_minutes, laps, distance_m,"
+        " title, content, location, media, remarks FROM plan_items WHERE plan_id = ?",
+        (new_id, plan_id),
+    )
+    db.execute(
+        "INSERT OR IGNORE INTO plan_tags (plan_id, tag_id)"
+        " SELECT ?, tag_id FROM plan_tags WHERE plan_id = ?",
+        (new_id, plan_id),
+    )
+    db.commit()
+    return redirect(url_for("plans.detail", plan_id=new_id))
+
+
 @bp.route("/plans/<int:plan_id>/delete", methods=["POST"])
 @login_required
 def delete(plan_id: int):
@@ -427,6 +461,42 @@ def export_course_pdf(course_id: int):
         pdf,
         mimetype="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={safe}_gesamtplan.pdf"},
+    )
+
+
+@bp.route("/courses/<int:course_id>/export-selected", methods=["POST"])
+@login_required
+def export_selected(course_id: int):
+    # Bulk-Export mit Teilauswahl: nur die per Checkbox gewaehlten Plaene;
+    # ohne Auswahl wird der komplette Kurs exportiert
+    db = get_db()
+    course, error = load_course(db, course_id, PERM_EXPORT)
+    if error:
+        return error
+    fmt = request.form.get("format", "pdf")
+    if fmt not in ("pdf", "xlsx"):
+        fmt = "pdf"
+    ids = {
+        int(v) for v in request.form.getlist("plan_ids")
+        if str(v).strip().isdigit()
+    }
+    all_plans = _plans_with_items(db, course_id)
+    selected = [(p, items, n) for (p, items, n) in all_plans if p["id"] in ids]
+    if not selected:
+        selected = all_plans
+    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
+    safe = safe.replace(" ", "_")[:60] or "kurs"
+    if fmt == "pdf":
+        data = render_course_pdf(course, selected)
+        mimetype, filename = "application/pdf", f"{safe}_gesamtplan.pdf"
+    else:
+        data = render_course_xlsx(course, selected)
+        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        filename = f"{safe}_gesamtplan.xlsx"
+    return Response(
+        data,
+        mimetype=mimetype,
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
 

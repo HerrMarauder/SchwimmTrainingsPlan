@@ -630,3 +630,40 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target === modal) modal.close();
   });
 });
+
+// ---------- Modal: Export mit PDF/XLSX-Auswahl (Einzell-Export) ----------
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("export-modal");
+  if (!modal || modal.hasAttribute("data-bound")) return;
+  modal.setAttribute("data-bound", "1");
+
+  document.querySelectorAll("[data-export-open]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      modal.querySelector('[data-export-link="pdf"]').href = btn.dataset.pdfUrl || "#";
+      modal.querySelector('[data-export-link="xlsx"]').href = btn.dataset.xlsxUrl || "#";
+      modal.showModal();
+    });
+  });
+  const closeBtn = modal.querySelector("[data-export-close]");
+  if (closeBtn) closeBtn.addEventListener("click", () => modal.close());
+  // Klick auf den Hintergrund schliesst das Popup
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.close();
+  });
+});
+
+// ---------- Modal: Bulk-Export mit Teilauswahl der Trainingsplaene ----------
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("bulk-export-modal");
+  if (!modal || modal.hasAttribute("data-bound")) return;
+  modal.setAttribute("data-bound", "1");
+
+  document.querySelectorAll("[data-bulk-export-open]").forEach((btn) => {
+    btn.addEventListener("click", () => modal.showModal());
+  });
+  const closeBtn = modal.querySelector("[data-bulk-export-close]");
+  if (closeBtn) closeBtn.addEventListener("click", () => modal.close());
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.close();
+  });
+});
