@@ -162,7 +162,7 @@ def material_short_summary(db, exercise_id: int) -> str:
 
 def media_with_materials(db, media: str, exercise_id: int) -> str:
     # Medien-Feld + Materialkurzfassung kombinieren
-    # (Webansicht Plan/Katalog, PDF- und ODS-Exporte nutzen dasselbe Format)
+    # (Webansicht Plan/Katalog, PDF- und PNG-Exporte nutzen dasselbe Format)
     media = (media or "").strip()
     summary = material_short_summary(db, exercise_id)
     if not summary:
