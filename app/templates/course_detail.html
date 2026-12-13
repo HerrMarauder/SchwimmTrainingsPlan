@@ -110,6 +110,7 @@
     Summe: {{ total_minutes }} Minuten in {{ plans | length }} Lerneinheiten
     {% if course.le_preference in ('both', 'rounded') %} · gesamt gerundet: {% if le_total.rounded is not none %}{{ le_total.rounded }} LE{% else %}außerhalb Toleranz{% endif %}{% endif %}
     {% if course.le_preference in ('both', 'exact') %} · gesamt exakt: {{ le_total.exact }} LE{% endif %}
+    {% if theory_minutes %} · davon Theorie: {{ theory_minutes }} Minuten ({{ le_theory.exact }} LE exakt{% if course.le_preference in ('both', 'rounded') and le_theory.rounded is not none %}, {{ le_theory.rounded }} LE gerundet{% endif %}){% endif %}
   </p>
   {% endif %}
 </section>

@@ -234,6 +234,12 @@ def detail(course_id: int):
     le_plans = [_le(p["item_minutes"] or 0) for p in plans]
     total_minutes = sum(p["item_minutes"] or 0 for p in plans)
     le_total = _le(total_minutes)
+    # Theorie-Anteil zaehlt in die Gesamt-LE, wird aber zusaetzlich
+    # separat ausgewiesen
+    theory_minutes = sum(
+        p["item_minutes"] or 0 for p in plans if p["unit_type"] == "theorie"
+    )
+    le_theory = _le(theory_minutes)
     crumbs = breadcrumb(db, course["folder_id"])
     perm = course_permission(db, course)
     shares = []
@@ -268,6 +274,8 @@ def detail(course_id: int):
         le_plans=le_plans,
         le_total=le_total,
         total_minutes=total_minutes,
+        theory_minutes=theory_minutes,
+        le_theory=le_theory,
         crumbs=crumbs,
         perm=perm,
         can_edit=True if perm in (PERM_EDIT, PERM_OWNER) else False,
