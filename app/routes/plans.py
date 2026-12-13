@@ -17,8 +17,10 @@ from ..helpers import (
 )
 from ..permissions import (
     PERM_EDIT,
+    PERM_EXPORT,
     PERM_OWNER,
     PERM_VIEW,
+    at_least,
     course_permission,
     load_course,
     load_plan,
@@ -129,6 +131,7 @@ def detail(plan_id: int):
     return render_template(
         "plan_detail.html", plan=plan, items=items, total=total,
         plan_number=_plan_number(db, plan), can_edit=can_edit,
+        can_export=at_least(course_permission(db, course), PERM_EXPORT),
         course=course,
         le_exact=format_le(le_exact_val),
         le_rounded=le_rounded_val,
@@ -373,7 +376,7 @@ def _plans_with_items(db, course_id: int):
 @login_required
 def export_pdf(plan_id: int):
     db = get_db()
-    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
     items = _export_items(db, plan_id)
@@ -390,7 +393,7 @@ def export_pdf(plan_id: int):
 @login_required
 def export_xlsx(plan_id: int):
     db = get_db()
-    plan, error = load_plan(db, plan_id, PERM_VIEW)
+    plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
     items = _export_items(db, plan_id)
@@ -413,7 +416,7 @@ def _filename(title: str, ext: str) -> str:
 @login_required
 def export_course_pdf(course_id: int):
     db = get_db()
-    course, error = load_course(db, course_id, PERM_VIEW)
+    course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
     plans_with_items = _plans_with_items(db, course_id)
@@ -431,7 +434,7 @@ def export_course_pdf(course_id: int):
 @login_required
 def export_course_xlsx(course_id: int):
     db = get_db()
-    course, error = load_course(db, course_id, PERM_VIEW)
+    course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
     plans_with_items = _plans_with_items(db, course_id)

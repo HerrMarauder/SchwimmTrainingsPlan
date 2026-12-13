@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Berechtigungsgruppen – Schwimmplaner{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Berechtigungsgruppen</h1>
+</div>
+<p class="muted">
+  Gruppen bündeln Benutzer für Kurs-Freigaben: Wird ein Kurs an eine Gruppe
+  freigegeben, gilt die Freigabe für alle Mitglieder. Zählt ein Benutzer in
+  mehreren Quellen (direkt, Gruppe, global), gilt die höchste Stufe.
+</p>
+
+<div class="layout-2col">
+  <aside>
+    <section class="card">
+      <h2>Neue Gruppe</h2>
+      <form method="post" action="{{ url_for('groups.create') }}" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+        <label>Name
+          <input name="name" required placeholder="z. B. Trainer-Team Montag">
+        </label>
+        <button class="btn btn-primary" type="submit">Gruppe anlegen</button>
+      </form>
+    </section>
+  </aside>
+
+  <section>
+    {% if groups %}
+    {% for gr in groups %}
+    <div class="card settings-box">
+      <div class="page-head" style="margin-bottom: 0.4rem">
+        <h2 style="margin: 0">{{ gr.name }}</h2>
+        <form method="post" action="{{ url_for('groups.delete', group_id=gr.id) }}" class="inline"
+              onsubmit="return confirm('Gruppe wirklich löschen? Freigaben an diese Gruppe werden entfernt.')">
+          <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+          <button class="btn btn-small btn-danger" type="submit">Gruppe löschen</button>
+        </form>
+      </div>
+      <p class="muted">{{ gr.member_count }} Mitglied(er)</p>
+      {% if members.get(gr.id) %}
+      <div class="tagcloud" style="margin-bottom: 0.6rem">
+        {% for m in members[gr.id] %}
+        <form method="post" action="{{ url_for('groups.members', group_id=gr.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+          <input type="hidden" name="action" value="remove">
+          <input type="hidden" name="user_id" value="{{ m.id }}">
+          <span class="tag">{{ m.username }} <button type="submit" class="btn-small" title="Entfernen" style="border:none;background:none;cursor:pointer;font-size:0.8rem">✕</button></span>
+        </form>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">Noch keine Mitglieder.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('groups.members', group_id=gr.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+        <input type="hidden" name="action" value="add">
+        <label class="inline-label">Mitglieder hinzufügen (Mehrfachauswahl mit Strg/Klick)
+          <select name="user_ids" multiple size="5" style="min-width: 260px">
+            {% for u in all_users %}
+            {% if not members.get(gr.id) or u.id not in (members[gr.id] | map(attribute='id') | list) %}
+            <option value="{{ u.id }}">{{ u.username }} ({{ {'admin':'Admin','kursadmin':'Kursadmin','trainer':'Trainer','viewer':'Betrachter'}[u.role] }})</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-small" type="submit">Hinzufügen</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="muted">Noch keine Gruppen angelegt.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -36,6 +36,7 @@ def create_app() -> Flask:
     from .routes.courses import bp as courses_bp
     from .routes.exercises import bp as exercises_bp
     from .routes.folders import bp as folders_bp
+    from .routes.groups import bp as groups_bp
     from .routes.plans import bp as plans_bp
     from .routes.users import bp as users_bp
     from .routes.main import bp as main_bp
@@ -47,6 +48,7 @@ def create_app() -> Flask:
     app.register_blueprint(api_bp)
     app.register_blueprint(appearance_bp)
     app.register_blueprint(folders_bp)
+    app.register_blueprint(groups_bp)
     app.register_blueprint(courses_bp)
     app.register_blueprint(plans_bp)
     app.register_blueprint(exercises_bp)

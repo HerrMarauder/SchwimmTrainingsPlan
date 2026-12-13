@@ -28,12 +28,20 @@ bereits aufgerufene Pläne).
   CSRF-Schutz bei allen schreibenden Aktionen, Passwörter als PBKDF2-Hashes
 - **Rollen**: Admin / Kursadmin / Trainer / Betrachter
 - **Benutzerbezogene Kurse**: Jeder Benutzer kann eigene Kurse und Trainingspläne
-  erstellen. Kurse lassen sich für einzelne Benutzer freigeben
-  (Betrachter/Export oder Bearbeiter) oder für alle Benutzer auf einmal
-  (Buttons "Allen Betrachter/Export geben" / "Allen Bearbeiterstatus geben").
-  Admins und Kursadmins haben Zugriff auf alle Kurse; Kursadmins können alle
-  Kurse bearbeiten, haben aber keinen Zugriff auf App-Daten (Benutzer,
-  Einstellungen, Adminbereich).
+  erstellen. Kurse lassen sich freigeben
+  - für einzelne Benutzer: **Ansehen** (nur Webansicht) / **Export**
+    (Ansehen + PDF/XLSX-Download) / **Bearbeiter**
+  - für **Berechtigungsgruppen** (verwaltet von Admins/Kursadmins unter
+    „Gruppen" im Menü)
+  - für alle Benutzer auf einmal (Buttons "Allen Ansehen/Export/Bearbeiter
+    geben") oder per **Popup mit Mehrfachauswahl** für mehrere Benutzer
+    gleichzeitig (Button "Mehrere Benutzer …")
+  Zählt ein Benutzer in mehreren Quellen (direkt, Gruppe, global), gilt die
+  höchste Stufe. Admins und Kursadmins haben Zugriff auf alle Kurse;
+  Kursadmins können alle Kurse bearbeiten, haben aber keinen Zugriff auf
+  App-Daten (Benutzer, Einstellungen, Adminbereich).
+  Bestehende Datenbanken werden beim Start automatisch auf die neuen Stufen
+  migriert (alte "Betrachter/Export"-Freigaben bleiben "Ansehen").
 - **Farbschemata**: 7 Themes (inkl. dunklem Nachtmodus). Admin setzt im
   **Adminbereich** (`/admin`) unter Darstellung den Standard und kann dort
   **eigene Farbschemata** mit eigenen Farben erstellen, bearbeiten und löschen;

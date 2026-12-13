@@ -18,6 +18,7 @@
     <a href="{{ url_for('courses.index') }}">Kurse &amp; Pläne</a>
     <a href="{{ url_for('exercises.index') }}">Übungskatalog</a>
     {% if g.user.role != 'viewer' %}<a href="{{ url_for('materials.index') }}">Materialkatalog</a>{% endif %}
+    {% if g.user.role in ('admin', 'kursadmin') %}<a href="{{ url_for('groups.index') }}">Gruppen</a>{% endif %}
     <a href="{{ url_for('appearance.profile') }}">Darstellung</a>
     {% if g.user.role == 'admin' %}<a href="{{ url_for('admin.dashboard') }}">Adminbereich</a>{% endif %}
   </nav>

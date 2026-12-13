@@ -12,8 +12,10 @@ from ..helpers import (
 )
 from ..permissions import (
     PERM_EDIT,
+    PERM_EXPORT,
     PERM_OWNER,
     PERM_VIEW,
+    at_least,
     can_manage_shares,
     course_permission,
     load_course,
@@ -222,7 +224,9 @@ def detail(course_id: int):
     crumbs = breadcrumb(db, course["folder_id"])
     perm = course_permission(db, course)
     shares = []
+    group_shares = []
     users = []
+    groups = []
     if can_manage_shares(course):
         shares = db.execute(
             "SELECT s.*, u.username FROM course_shares s"
@@ -230,10 +234,19 @@ def detail(course_id: int):
             " WHERE s.course_id = ? ORDER BY (s.user_id IS NULL), u.username COLLATE NOCASE",
             (course_id,),
         ).fetchall()
+        group_shares = db.execute(
+            "SELECT s.*, gr.name AS group_name FROM course_group_shares s"
+            " JOIN perm_groups gr ON gr.id = s.group_id"
+            " WHERE s.course_id = ? ORDER BY gr.name COLLATE NOCASE",
+            (course_id,),
+        ).fetchall()
         users = db.execute(
             "SELECT id, username, role FROM users"
             " WHERE id != ? AND active = 1 ORDER BY username COLLATE NOCASE",
             (course["owner_id"] or -1,),
+        ).fetchall()
+        groups = db.execute(
+            "SELECT id, name FROM perm_groups ORDER BY name COLLATE NOCASE"
         ).fetchall()
     return render_template(
         "course_detail.html",
@@ -245,9 +258,12 @@ def detail(course_id: int):
         crumbs=crumbs,
         perm=perm,
         can_edit=True if perm in (PERM_EDIT, PERM_OWNER) else False,
+        can_export=at_least(perm, PERM_EXPORT),
         can_manage=can_manage_shares(course),
         shares=shares,
+        group_shares=group_shares,
         users=users,
+        groups=groups,
     )
 
 
@@ -275,23 +291,51 @@ def shares(course_id: int):
 
     action = request.form.get("action", "")
     permission = request.form.get("permission", "view")
-    if permission not in ("view", "edit"):
+    if permission not in ("view", "export", "edit"):
         permission = "view"
+
+    def _upsert_user_share(user_id: int):
+        # Direkte Freigabe: bestehenden Eintrag ersetzen
+        db.execute(
+            "DELETE FROM course_shares WHERE course_id = ? AND user_id = ?",
+            (course_id, user_id),
+        )
+        db.execute(
+            "INSERT INTO course_shares (course_id, user_id, permission)"
+            " VALUES (?, ?, ?)",
+            (course_id, user_id, permission),
+        )
 
     if action == "add_user":
         user_id = request.form.get("user_id", type=int)
         if user_id and db.execute(
             "SELECT 1 FROM users WHERE id = ?", (user_id,)
         ).fetchone():
+            _upsert_user_share(user_id)
+    elif action == "add_users":
+        # Bulk: mehrere per Popup ausgewaehlte Nutzer auf einmal freigeben
+        for user_id in request.form.getlist("user_ids"):
+            if user_id.isdigit() and db.execute(
+                "SELECT 1 FROM users WHERE id = ?", (int(user_id),)
+            ).fetchone():
+                _upsert_user_share(int(user_id))
+    elif action == "add_group":
+        group_id = request.form.get("group_id", type=int)
+        if group_id and db.execute(
+            "SELECT 1 FROM perm_groups WHERE id = ?", (group_id,)
+        ).fetchone():
             db.execute(
-                "DELETE FROM course_shares WHERE course_id = ? AND user_id = ?",
-                (course_id, user_id),
+                "INSERT INTO course_group_shares (course_id, group_id, permission)"
+                " VALUES (?, ?, ?)"
+                " ON CONFLICT(course_id, group_id) DO UPDATE SET permission = excluded.permission",
+                (course_id, group_id, permission),
             )
-            db.execute(
-                "INSERT INTO course_shares (course_id, user_id, permission)"
-                " VALUES (?, ?, ?)",
-                (course_id, user_id, permission),
-            )
+    elif action == "remove_group":
+        group_share_id = request.form.get("group_share_id", type=int)
+        db.execute(
+            "DELETE FROM course_group_shares WHERE id = ? AND course_id = ?",
+            (group_share_id, course_id),
+        )
     elif action == "set_global":
         db.execute(
             "DELETE FROM course_shares WHERE course_id = ? AND user_id IS NULL",

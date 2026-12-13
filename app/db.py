@@ -38,6 +38,7 @@ def init_db(app):
         conn.executescript(script)
         _ensure_column(conn, "users", "color_scheme", "TEXT NOT NULL DEFAULT ''")
         _migrate_users_role(conn)
+        _migrate_course_shares(conn)
         _ensure_column(conn, "courses", "owner_id", "INTEGER REFERENCES users(id)")
         for col, ddl in (
             ("le_minutes", "INTEGER NOT NULL DEFAULT 45"),
@@ -102,6 +103,41 @@ def _migrate_users_role(conn):
     )
     conn.execute("DROP TABLE users")
     conn.execute("ALTER TABLE users_new RENAME TO users")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = ON")
+
+
+def _migrate_course_shares(conn):
+    # course_shares mit altem CHECK (ohne Stufe 'export') neu aufbauen,
+    # da SQLite CHECK-Constraints nicht per ALTER TABLE aenderbar sind
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'course_shares'"
+    ).fetchone()
+    if row is None or "export" in (row["sql"] or ""):
+        return
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute(
+        "CREATE TABLE course_shares_new ("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,"
+        " user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,"
+        " permission TEXT NOT NULL DEFAULT 'view' CHECK (permission IN"
+        " ('view', 'export', 'edit')),"
+        " created_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    )
+    # Alte 'view'-Freigaben behalten ihre Bedeutung: weiter Ansehen
+    conn.execute(
+        "INSERT INTO course_shares_new SELECT id, course_id, user_id, permission, created_at"
+        " FROM course_shares"
+    )
+    conn.execute("DROP TABLE course_shares")
+    conn.execute("ALTER TABLE course_shares_new RENAME TO course_shares")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_course_shares_course ON course_shares(course_id)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_course_shares_user ON course_shares(user_id)"
+    )
     conn.commit()
     conn.execute("PRAGMA foreign_keys = ON")
 
