@@ -107,12 +107,15 @@ def current_user():
 
 
 def le_exact(minutes: float, le_minutes: float) -> float | None:
+    # Exakte Lerneinheiten: Minuten / Dauer einer Standard-LE
     if le_minutes and le_minutes > 0 and minutes and minutes > 0:
         return minutes / le_minutes
     return None
 
 
 def le_rounded(minutes: float, le_minutes: float, tolerance_pct: float) -> int | None:
+    # Ganze LE nur innerhalb des Toleranzbands (Standard +-15 %):
+    # Abweichung zur naechsten ganzen LE zu gross -> None (nur exakt anzeigen)
     exact = le_exact(minutes, le_minutes)
     if exact is None:
         return None
@@ -122,6 +125,7 @@ def le_rounded(minutes: float, le_minutes: float, tolerance_pct: float) -> int |
 
 
 def le_deviation_pct(minutes: float, le_minutes: float) -> float | None:
+    # Prozentuale Abweichung der Gesamtminuten von der naechsten ganzen LE
     exact = le_exact(minutes, le_minutes)
     if exact is None:
         return None

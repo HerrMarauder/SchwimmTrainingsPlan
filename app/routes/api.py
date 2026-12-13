@@ -26,6 +26,8 @@ ITEM_FIELD_COLS = {
 @bp.route("/offline-manifest")
 @login_required
 def offline_manifest():
+    """Liste aller sichtbaren Kurse/Plaene fuer den PWA-Sync-Button.
+    Nutzt dieselbe Sichtbarkeitslogik wie die Kurse-Seite."""
     db = get_db()
     cond, params = visible_courses_filter()
     where = f" WHERE {cond}" if cond else ""
@@ -59,6 +61,10 @@ def offline_manifest():
 @bp.route("/plans/<int:plan_id>/sync", methods=["POST"])
 @login_required
 def sync_plan(plan_id: int):
+    """Op-basiertes Merging fuer Offline-Aenderungen.
+    Jede Aenderung traegt den Basiswert mit (base/value): weicht der
+    Server-Wert vom Basiswert ab, hat jemand anderes gleichzeitig geaendert
+    -> Konflikt. Die Offline-Aenderung gewinnt (wird trotzdem angewendet)."""
     db = get_db()
     plan, error = load_plan(db, plan_id, PERM_EDIT)
     if error:
@@ -73,6 +79,8 @@ def sync_plan(plan_id: int):
     stats = {"applied": 0, "added": 0, "deleted": 0, "conflicts": 0, "errors": 0}
 
     def _differs(current, base, col):
+        # Zahlenfelder numerisch vergleichen ("100.0" == "100.00"),
+        # damit Formatierungsdifferenzen keine Scheinkonflikte ausloesen
         current = "" if current is None else str(current)
         base = "" if base is None else str(base)
         if current == base:

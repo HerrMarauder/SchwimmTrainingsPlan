@@ -52,6 +52,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Bahnen <-> Strecke live umrechnen (Basis: Bahnenlänge des Kurses);
+  // nur eines der beiden Felder ausfüllen, das andere wird berechnet
   const laneLength = parseFloat((form && form.dataset.laneLength) || "");
   if (laneLength && laneLength > 0) {
     rowsContainer.addEventListener("input", (e) => {
@@ -132,6 +134,8 @@ function hideBanner() {
 }
 
 function snapshot(form) {
+  // Formular in {scalars, rows} zerlegen; Zeilen über das versteckte
+  // item_id_N-Feld einem stabilen Schlüssel zugeordnet (Basis für diffOps)
   const scalars = {};
   const rowByNum = {};
   for (const [name, value] of new FormData(form).entries()) {
@@ -149,6 +153,8 @@ function snapshot(form) {
 }
 
 function diffOps(base, cur) {
+  // Vergleicht Basis-Snapshot mit aktuellem Stand und erzeugt feingranulare
+  // Operationen (item_set mit base/value für serverseitige Konflikterkennung)
   const ops = { meta: {}, item_set: [], item_add: [], item_delete: [], tags: null };
   let changed = false;
   for (const key of SCALAR_FIELDS) {
@@ -326,6 +332,8 @@ function syncQueue(summary) {
 }
 
 // ---------- Sync-Button: PWA = offline speichern, Browser = Daten neu laden ----------
+// Sync-Button: in installierter PWA (Standalone) offline speichern,
+// im normalen Browser nur einmalig Daten vom Server laden (Seite neu laden)
 function isStandalone() {
   return (
     (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||

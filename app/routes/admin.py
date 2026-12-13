@@ -81,6 +81,8 @@ def oidc_settings():
         if secret.strip():
             values["oidc_client_secret"] = secret.strip()
         old_issuer = get_config()["issuer"]
+        # Leere Felder loeschen statt "" zu speichern -> Env-Fallback greift;
+        # nur nicht-leeres Secret wird uebernommen (Feld leer = behalten)
         if values["oidc_issuer"] and values["oidc_issuer"] != old_issuer:
             db.execute("DELETE FROM settings WHERE key = 'oidc_discovery'")
         for key, value in values.items():

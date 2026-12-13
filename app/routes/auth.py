@@ -133,6 +133,8 @@ def oidc_callback():
         role = "admin"
 
     if user is None:
+        # Erster Login per OIDC: Benutzer automatisch anlegen (sofern im
+        # Admin-Panel nicht deaktiviert) oder Anmeldung ablehnen
         if not cfg["autocreate"]:
             return render_template(
                 "login.html",

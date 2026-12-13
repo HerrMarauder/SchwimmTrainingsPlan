@@ -1,5 +1,6 @@
 from flask import g, render_template
 
+# Berechtigungsstufen: aufsteigend sortiert, at_least() vergleicht darueber
 PERM_NONE = "none"
 PERM_VIEW = "view"
 PERM_EDIT = "edit"
@@ -13,6 +14,9 @@ def at_least(permission: str, minimum: str) -> bool:
 
 
 def visible_courses_filter(user=None):
+    """SQL-Bedingung fuer alle Kurse, die der Nutzer sehen darf.
+    Wird von der Kurse-Seite UND dem Offline-Manifest genutzt, damit beide
+    Ansichten nie auseinanderlaufen. Leere Bedingung = alles sichtbar."""
     user = user if user is not None else g.get("user")
     if user is None:
         return "1 = 0", []
@@ -59,6 +63,8 @@ def can_manage_shares(course, user=None) -> bool:
 
 
 def _error_page(title: str, message: str, status: int):
+    # Fehler als fertige Seite zurueckgeben; Aufrufer koennen den Wert
+    # direkt mit `return error` verwenden (Flask akzeptiert (Response, Status)).
     return render_template("error.html", title=title, message=message), status
 
 
@@ -87,6 +93,8 @@ def load_course(db, course_id, minimum: str = PERM_VIEW):
 
 
 def load_plan(db, plan_id, minimum: str = PERM_VIEW):
+    """Liefert (Plan, None) bei Erfolg, sonst (None, Fehlerseite).
+    Berechtigung gilt kursweit: der Plan erbt die Kurs-Freigabe."""
     plan = db.execute(
         "SELECT p.*, c.title AS course_title, c.owner_id AS course_owner_id"
         " FROM training_plans p JOIN courses c ON c.id = p.course_id"

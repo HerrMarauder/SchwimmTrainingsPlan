@@ -22,6 +22,10 @@ OIDC_SETTING_KEYS = (
 
 
 def get_config() -> dict:
+    """Aufgeloeste OIDC-Konfiguration: Eintrag aus dem Admin-Panel gewinnt,
+    leere Felder fallen auf die Umgebungsvariablen zurueck.
+    enabled erst bei Issuer + Client-ID; Redirect-URI wird sonst aus der
+    Anfrage-Adresse abgeleitet."""
     cfg = current_app.config
     db = get_db()
     placeholders = ",".join("?" for _ in OIDC_SETTING_KEYS)
@@ -73,6 +77,8 @@ def _http_json(url: str, data: dict | None = None, headers: dict | None = None) 
 
 
 def get_discovery() -> dict:
+    # Discovery-Dokument wird im Cache (settings-Tabelle) gehalten und nur
+    # bei Issuer-Wechsel neu geladen (Admin-Panel loescht den Eintrag).
     issuer = get_config()["issuer"]
     db = get_db()
     row = db.execute(
@@ -93,6 +99,7 @@ def get_discovery() -> dict:
 
 
 def make_pkce() -> tuple[str, str]:
+    # PKCE S256: Verifier zufaellig, Challenge = SHA256(Verifier), Base64-URL
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode()).digest()

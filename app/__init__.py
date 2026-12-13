@@ -13,7 +13,8 @@ def create_app() -> Flask:
     app.config.from_object(Config)
 
     if not app.config["SECRET_KEY"]:
-        key_file = os.path.join(os.path.dirname(app.config["DATABASE"]), ".secret_key")
+        # Kein SECRET_KEY in der Umgebung: dauerhaften Schluessel in DATA_DIR
+        # ablegen, damit Sessions Container-Neustarts ueberleben
         os.makedirs(os.path.dirname(key_file), exist_ok=True)
         if os.path.exists(key_file):
             with open(key_file) as fh:
@@ -98,6 +99,7 @@ def _bootstrap_admin(app):
 def _before_request():
     load_session()
 
+    # Statische/PWA-Endpunkte ohne Session (auch ohne Login erreichbar)
     if request.endpoint in ("static", "pwa_manifest", "service_worker", "offline"):
         return None
 

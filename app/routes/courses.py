@@ -98,6 +98,8 @@ def edit(course_id: int):
 
 
 def _course_settings_from_form() -> dict:
+    # Gegebenheiten des Kurses parsen; leere/ungueltige Werte -> None
+    # (Ausnahme: le_minutes/le_tolerance haben sinnvolle Defaults 45/15)
     def _int(name):
         raw = request.form.get(name, "").strip()
         try:
@@ -204,6 +206,7 @@ def detail(course_id: int):
     ).fetchall()
 
     def _le(minutes):
+        # LE-Werte je Plan/Kurs gesamt gemäß Kurs-Einstellungen aufbereiten
         exact = le_exact(minutes, course["le_minutes"])
         rounded = le_rounded(minutes, course["le_minutes"], course["le_tolerance"])
         return {

@@ -1,4 +1,6 @@
-const CACHE = "schwimmplaner-v3";
+// Cache-Version: bei jeder Aenderung statischer Assets (style.css/app.js/
+// sw-Verhalten) um +1 erhoehen, damit alle Clients beim Start neu laden
+const CACHE = "schwimmplaner-v4";
 const APP_SHELL = [
   "/static/style.css",
   "/static/app.js",

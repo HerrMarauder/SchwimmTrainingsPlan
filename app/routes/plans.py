@@ -62,6 +62,8 @@ def detail(plan_id: int):
 
     le_exact_val = le_exact(total, course["le_minutes"])
     le_rounded_val = le_rounded(total, course["le_minutes"], course["le_tolerance"])
+    # Materialbedarf: Anforderungen der verknuepften Katalog-Uebungen
+    # je Materialname summieren und mit Kursdaten (TN/Bahnen) multiplizieren
     material_rows = db.execute(
         "SELECT m.name, m.per_participant, m.per_lane"
         " FROM plan_items i"
@@ -143,6 +145,8 @@ def _save_plan(db, course_id, plan_id):
     lane_length = course["lane_length"] if course else None
 
     def _laps_distance(i):
+        # Nur ein Feld ausgefuellt -> Gegenwert anhand der Bahnenlaenge
+        # des Kurses berechnen (Bahnen * Laenge = Strecke, bzw. umgekehrt)
         laps_raw = request.form.get(f"item_laps_{i}", "").strip().replace(",", ".")
         distance_raw = request.form.get(f"item_distance_{i}", "").strip().replace(",", ".")
         laps = int(float(laps_raw)) if laps_raw.replace(".", "", 1).isdigit() and float(laps_raw) >= 0 else None
@@ -241,6 +245,7 @@ def reorder(course_id: int):
     ids = order.get("order") or []
     if not isinstance(ids, list):
         return {"ok": False, "error": "Ungültige Daten."}, 400
+    # Nur Pläne dieses Kurses berücksichtigen; Position = Reihenfolge im Request
     known = {
         row["id"]
         for row in db.execute(

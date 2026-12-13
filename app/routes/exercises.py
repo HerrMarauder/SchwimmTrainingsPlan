@@ -8,6 +8,7 @@ bp = Blueprint("exercises", __name__, url_prefix="/exercises")
 
 
 def _materials_for(db, exercise_id):
+    """Materialpositionen einer Übung (Name + Menge pro Teilnehmer/Bahn)."""
     return db.execute(
         "SELECT * FROM exercise_materials WHERE exercise_id = ? ORDER BY position, id",
         (exercise_id,),
@@ -23,6 +24,8 @@ def index():
     tag = request.args.get("tag", "").strip()
     tab = request.args.get("tab", "katalog")
 
+    # "Nicht katalogisiert": Planzeilen ohne exercise_id, gruppiert nach
+    # Inhalt, damit der Nutzer sie einmal geordnet in den Katalog übernehmen kann
     unassigned = db.execute(
         "SELECT MIN(pi.id) AS first_id, pi.title, pi.content, pi.location,"
         " pi.media, pi.remarks, COUNT(*) AS cnt"
@@ -183,6 +186,7 @@ def _save(db, exercise_id):
             " updated_at = datetime('now') WHERE id = ?",
             (*values, exercise_id),
         )
+    # Materialliste komplett ersetzen (einfachstes Modell für freie Listen)
     db.execute("DELETE FROM exercise_materials WHERE exercise_id = ?", (exercise_id,))
     position = 0
     for i in range(1, 50):
@@ -199,6 +203,8 @@ def _save(db, exercise_id):
         position += 1
     set_exercise_tags(db, exercise_id, request.form.get("tags", ""))
 
+    # Nach Übernahme aus dem "Nicht katalogisiert"-Reiter: alle Planzeilen
+    # mit gleichem Titel/Inhalt auf die neue Katalog-Übung verknüpfen
     from_item = request.form.get("from_item", type=int)
     if exercise_id and from_item and request.form.get("link_items"):
         row = db.execute(

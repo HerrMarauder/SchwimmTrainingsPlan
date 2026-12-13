@@ -61,12 +61,16 @@ def init_db(app):
 
 
 def _ensure_column(conn, table: str, column: str, definition: str):
+    # Sanfte Migration: Spalte nur hinzufuegen, wenn sie noch fehlt
+    # (bestehende Datenbanken bleiben so ohne Import/Export aktualisiert)
     cols = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
     if column not in cols:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def _migrate_users_role(conn):
+    # users-Tabelle mit altem CHECK (ohne kursadmin) wird neu aufgebaut,
+    # da SQLite CHECK-Constraints nicht per ALTER TABLE aenderbar sind
     row = conn.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'"
     ).fetchone()
@@ -101,6 +105,7 @@ def _migrate_users_role(conn):
 
 
 def _backfill_course_owner(conn):
+    # Bestehende Kurse ohne Besitzer: zuerst Ersteller, sonst erster Admin
     conn.execute(
         "UPDATE courses SET owner_id = created_by"
         " WHERE owner_id IS NULL AND created_by IS NOT NULL"
@@ -114,6 +119,8 @@ def _backfill_course_owner(conn):
 
 
 def _migrate_units_to_plans(conn):
+    # Alte course_units (Gesamtplan-Eintraege) werden einmalig in
+    # Trainingsplaene mit je einer Planzeile umgewandelt
     rows = conn.execute(
         "SELECT u.* FROM course_units u"
         " WHERE NOT EXISTS (SELECT 1 FROM training_plans p WHERE p.course_id = u.course_id)"
