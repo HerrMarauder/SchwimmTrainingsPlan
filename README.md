@@ -13,16 +13,18 @@ bereits aufgerufene Pläne).
   Ort / Medien-Hilfsmittel / Bemerkungen), Übungen über **„Aus Katalog wählen"** in einem
   Dialog mit Details und Mehrfachauswahl einfügen
 - **Tags** für Übungen und Pläne, Filter im Katalog
-- **Export** als **PDF** (A4 quer) und **XLSX** – überall über einen gemeinsamen
-  **Export-Button mit Formatauswahl** (PDF oder XLSX). Jeder Plan-Export trägt
-  den **Kursnamen mit Jahr(e)** in der Fußzeile (PDF mittig unten, XLSX als
+- **Export** als **PDF** (A4 quer) und **ODS** (OpenDocument, offenes
+  Tabellenformat) – überall über einen gemeinsamen
+  **Export-Button mit Formatauswahl** (PDF oder ODS). Jeder Plan-Export trägt
+  den **Kursnamen mit Jahr(e)** in der Fußzeile (PDF mittig unten, ODS als
   Zeile unter der Tabelle und in der Druck-Fußzeile); die linke Fußzeile mit
   Themen-Wiederholung entfällt. Statt der Übungseinheitsnummer zeigt der Export
   die **abgedeckten Lerneinheiten** (z. B. "Lerneinheit 1 bis 2" bzw. "LE 1–2").
-  Die XLSX-Dateien sind immer auf **genau eine A4-Seite** skaliert. Im Kurs
+  Die ODS-Dateien sind immer auf **genau eine A4-Seite** skaliert
+  ("Druckbereich auf 1 Seite passen", A4 quer). Im Kurs
   lassen sich über **„Alle exportieren …"** alle oder **nur ausgewählte
   Trainingspläne** (Teilauswahl per Checkbox) in einer PDF (eine Seite je Plan)
-  bzw. einer XLSX (ein Blatt je Plan) exportieren.
+  bzw. einer ODS (ein Blatt je Plan) exportieren.
   **Dateinamen**: `Kursplan_NAME_JAHR` für Kurs-Exporte,
   `Trainingsplan_KURS_JAHR_NAME` für Einzelpläne.
 - **Duplizieren**: Kurse (inkl. aller Trainingspläne, neuer Besitzer ist der
@@ -45,7 +47,7 @@ bereits aufgerufene Pläne).
 - **Benutzerbezogene Kurse**: Jeder Benutzer kann eigene Kurse und Trainingspläne
   erstellen. Kurse lassen sich freigeben
   - für einzelne Benutzer: **Ansehen** (nur Webansicht) / **Export**
-    (Ansehen + PDF/XLSX-Download) / **Bearbeiter**
+    (Ansehen + PDF/ODS-Download) / **Bearbeiter**
   - für **Berechtigungsgruppen** (verwaltet von Admins/Kursadmins unter
     „Gruppen" im Menü)
   - für alle Benutzer auf einmal (Buttons "Allen Ansehen/Export/Bearbeiter
@@ -69,7 +71,7 @@ bereits aufgerufene Pläne).
   **Strecke = Bahnen × Bahnenlänge** (bzw. umgekehrt) und den
   **Materialbedarf** aus den Materialanforderungen der Übungen
   (Menge pro Teilnehmer und/oder pro Bahn). In der **Webansicht** (Plan und
-  Übungskatalog) und in den **Exporten** (PDF und XLSX) wird die
+  Übungskatalog) und in den **Exporten** (PDF und ODS) wird die
   Materialanforderung je Übung in Kurzfassung in der Spalte
   **Medien/Hilfsmittel** mitgeführt, z. B. "Pullbuoy; Brett: 1 je TN, 2 je Bahn".
 - **Lerneinheiten (LE)**: Jede Trainingseinheit und der Gesamtkurs werden
@@ -210,7 +212,7 @@ app/
   oidc.py             OIDC (Discovery, PKCE, Token-Exchange, Userinfo)
   helpers.py          Tags, Ordnerbaum
   routes/             main, auth, folders, courses, plans, exercises, users
-  exports/            PDF (reportlab), XLSX (openpyxl)
+  exports/            PDF (reportlab), ODS (odfpy)
   templates/          Jinja2-Templates (deutsch)
   static/             CSS, JS, Service Worker (Offline), Manifest
 wsgi.py               Waitress-Start

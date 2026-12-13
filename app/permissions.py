@@ -3,7 +3,7 @@ from flask import g, render_template
 # Berechtigungsstufen: aufsteigend sortiert, at_least() vergleicht darueber
 PERM_NONE = "none"
 PERM_VIEW = "view"      # Ansehen im Web, ohne Export
-PERM_EXPORT = "export"  # Ansehen + PDF/XLSX-Export
+PERM_EXPORT = "export"  # Ansehen + PDF/ODS-Export
 PERM_EDIT = "edit"
 PERM_OWNER = "owner"
 
