@@ -219,7 +219,28 @@ def edit(plan_id: int):
         exercises=exercises,
         tags=tags_for_plan(db, plan_id),
         catalog_data=_catalog_data(db),
+        plan_nav=_plan_nav(db, plan_id, plan["course_id"]),
     )
+
+
+def _plan_nav(db, plan_id: int, course_id: int):
+    # Einheiten-Navigation im Editor: vorheriger/naechster Plan im Kurs
+    # (Kurs-Reihenfolge), plus Sprung zur ersten/letzten Einheit
+    ids = [
+        row["id"] for row in db.execute(
+            "SELECT id FROM training_plans WHERE course_id = ? ORDER BY position, id",
+            (course_id,),
+        ).fetchall()
+    ]
+    if plan_id not in ids or len(ids) < 2:
+        return None
+    idx = ids.index(plan_id)
+    return {
+        "first": ids[0] if idx > 0 else None,
+        "prev": ids[idx - 1] if idx > 0 else None,
+        "next": ids[idx + 1] if idx < len(ids) - 1 else None,
+        "last": ids[-1] if idx < len(ids) - 1 else None,
+    }
 
 
 def _save_plan(db, course_id, plan_id):

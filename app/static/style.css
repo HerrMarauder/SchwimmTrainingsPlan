@@ -68,6 +68,8 @@ h2 { font-size: 1.05rem; margin: 0.8rem 0 0.5rem; color: var(--primary-dark); }
 .btn-small.btn-ico { padding: 0.25rem 0.45rem; }
 /* Symbol inline neben Buttontext (z. B. Trainingsmodus) */
 .ico-inline { width: 13px; height: 13px; vertical-align: -2px; }
+/* Nicht verfuegbare Einheiten-Navigation im Plan-Editor (an Grenzen) */
+.nav-disabled { opacity: 0.35; cursor: not-allowed; }
 
 .muted { color: var(--muted); font-size: 0.9rem; }
 .error { color: var(--danger); font-weight: 600; }
