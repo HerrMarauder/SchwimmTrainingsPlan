@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS courses (
     description TEXT NOT NULL DEFAULT '',
     folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
     weekday TEXT NOT NULL DEFAULT '',
+    course_time TEXT NOT NULL DEFAULT '',
+    course_year TEXT NOT NULL DEFAULT '',
     le_minutes INTEGER NOT NULL DEFAULT 45,
     lane_length REAL,
     lanes INTEGER,

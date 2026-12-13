@@ -15,11 +15,16 @@ bereits aufgerufene Pläne).
 - **Tags** für Übungen und Pläne, Filter im Katalog
 - **Export** als **PDF** (A4 quer) und **XLSX** – überall über einen gemeinsamen
   **Export-Button mit Formatauswahl** (PDF oder XLSX). Jeder Plan-Export trägt
-  den **Kursnamen** in der Fußzeile (PDF mittig unten, XLSX als Zeile unter der
-  Tabelle und in der Druck-Fußzeile). Im Kurs lassen sich über
-  **„Alle exportieren …"** alle oder **nur ausgewählte Trainingspläne**
-  (Teilauswahl per Checkbox) in einer PDF (eine Seite je Plan) bzw. einer
-  XLSX (ein Blatt je Plan) exportieren.
+  den **Kursnamen mit Jahr(e)** in der Fußzeile (PDF mittig unten, XLSX als
+  Zeile unter der Tabelle und in der Druck-Fußzeile); die linke Fußzeile mit
+  Themen-Wiederholung entfällt. Statt der Übungseinheitsnummer zeigt der Export
+  die **abgedeckten Lerneinheiten** (z. B. "Lerneinheit 1 bis 2" bzw. "LE 1–2").
+  Die XLSX-Dateien sind immer auf **genau eine A4-Seite** skaliert. Im Kurs
+  lassen sich über **„Alle exportieren …"** alle oder **nur ausgewählte
+  Trainingspläne** (Teilauswahl per Checkbox) in einer PDF (eine Seite je Plan)
+  bzw. einer XLSX (ein Blatt je Plan) exportieren.
+  **Dateinamen**: `Kursplan_NAME_JAHR` für Kurs-Exporte,
+  `Trainingsplan_KURS_JAHR_NAME` für Einzelpläne.
 - **Duplizieren**: Kurse (inkl. aller Trainingspläne, neuer Besitzer ist der
   aktuelle Nutzer, ohne Freigaben), einzelne Trainingspläne (im selben Kurs,
   ans Ende sortiert) und Katalogübungen (inkl. Tags und Materialanforderungen)
@@ -59,7 +64,8 @@ bereits aufgerufene Pläne).
   (oder "Standard folgen").
 - **Gegebenheiten pro Kurs**: Dauer der Standard-Lerneinheit (Minuten),
   Bahnenlänge (m, 2 Nachkommastellen), Anzahl Bahnen, Teilnehmer- und
-  Trainerzahl. Daraus berechnen Trainingspläne automatisch
+  Trainerzahl. Wochentag (Auswahl) und Uhrzeit sowie **Jahr(e)** des Kurses
+  (fließen in Export-Fußzeile und Dateinamen ein) werden ebenfalls erfasst. Daraus berechnen Trainingspläne automatisch
   **Strecke = Bahnen × Bahnenlänge** (bzw. umgekehrt) und den
   **Materialbedarf** aus den Materialanforderungen der Übungen
   (Menge pro Teilnehmer und/oder pro Bahn). In der **Webansicht** (Plan und

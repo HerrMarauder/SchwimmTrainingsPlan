@@ -1,4 +1,5 @@
 import json
+import math
 
 from flask import Blueprint, Response, g, redirect, render_template, request, url_for
 
@@ -395,15 +396,67 @@ def _export_items(db, plan_id: int):
     return [_as_dict_with_material_media(db, row) for row in rows]
 
 
-def _plans_with_items(db, course_id: int):
+def _le_labels(db, course_id: int, le_minutes):
+    # Abgedeckte Lerneinheiten je Plan (in Kurs-Reihenfolge) aus den
+    # kumulierten Minuten: z. B. "Lerneinheit 1 bis 2" bzw. kurz "1 bis 2"
+    if not le_minutes or le_minutes <= 0:
+        le_minutes = 45
+    rows = db.execute(
+        "SELECT p.id, COALESCE(SUM(i.duration_minutes), 0) AS m"
+        " FROM training_plans p LEFT JOIN plan_items i ON i.plan_id = p.id"
+        " WHERE p.course_id = ? GROUP BY p.id ORDER BY p.position, p.id",
+        (course_id,),
+    ).fetchall()
+    labels = {}
+    cum = 0
+    for row in rows:
+        start = cum // le_minutes + 1
+        end = max(start, math.ceil((cum + row["m"]) / le_minutes))
+        if start == end:
+            full, short = f"Lerneinheit {start}", str(start)
+        else:
+            full, short = f"Lerneinheit {start} bis {end}", f"{start}\u2013{end}"
+        labels[row["id"]] = (full, short)
+        cum += row["m"]
+    return labels
+
+
+def _plans_with_items(db, course_id, le_minutes=None):
+    # Export-Datensätze: (plan, items, LE-Label voll, LE-Label kurz)
     plans = db.execute(
         "SELECT * FROM training_plans WHERE course_id = ? ORDER BY position, id",
         (course_id,),
     ).fetchall()
+    labels = _le_labels(db, course_id, le_minutes)
     result = []
-    for number, plan in enumerate(plans, start=1):
-        result.append((plan, _export_items(db, plan["id"]), number))
+    for plan in plans:
+        le_full, le_short = labels.get(plan["id"], ("", ""))
+        result.append((plan, _export_items(db, plan["id"]), le_full, le_short))
     return result
+
+
+def _course_footer(db, course_id: int, fallback_title: str = "") -> str:
+    # Fusszeile: Kursname + Jahr(e) des Kurses
+    course = db.execute(
+        "SELECT title, course_year FROM courses WHERE id = ?", (course_id,)
+    ).fetchone()
+    title = course["title"] if course else fallback_title
+    year = course["course_year"] if course else ""
+    return " ".join(part for part in (title, year) if part)
+
+
+def _safe_component(text: str) -> str:
+    # Dateinamen-Bestandteil bereinigen: "/" -> "-", Leerzeichen -> "_"
+    text = (text or "").strip().replace("/", "-")
+    return "".join(
+        c if c.isalnum() or c in "-_" else "_" if c.isspace() else "" for c in text
+    )
+
+
+def _export_filename(prefix: str, parts, ext: str) -> str:
+    # Namensschema: Trainingsplan_KURS_JAHR_NAME bzw. Kursplan_NAME_JAHR
+    comps = [prefix] + [_safe_component(p) for p in parts if (p or "").strip()]
+    return "_".join(c for c in comps if c) + f".{ext}"
 
 
 @bp.route("/plans/<int:plan_id>/export.pdf")
@@ -413,9 +466,16 @@ def export_pdf(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
+    course = db.execute(
+        "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
+    ).fetchone()
+    labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
+    le_full, _le_short = labels.get(plan["id"], ("", ""))
     items = _export_items(db, plan_id)
-    pdf = render_plan_pdf(plan, items, _plan_number(db, plan))
-    filename = _filename(plan["title"], "pdf")
+    pdf = render_plan_pdf(plan, items, le_full, _course_footer(db, plan["course_id"]))
+    filename = _export_filename(
+        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "pdf"
+    )
     return Response(
         pdf,
         mimetype="application/pdf",
@@ -430,20 +490,21 @@ def export_xlsx(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
+    course = db.execute(
+        "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
+    ).fetchone()
+    labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
+    _le_full, le_short = labels.get(plan["id"], ("", ""))
     items = _export_items(db, plan_id)
-    data = render_plan_xlsx(plan, items, _plan_number(db, plan))
-    filename = _filename(plan["title"], "xlsx")
+    data = render_plan_xlsx(plan, items, le_short, _course_footer(db, plan["course_id"]))
+    filename = _export_filename(
+        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "xlsx"
+    )
     return Response(
         data,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
-
-
-def _filename(title: str, ext: str) -> str:
-    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in title).strip()
-    safe = safe.replace(" ", "_")[:60] or "plan"
-    return f"{safe}.{ext}"
 
 
 @bp.route("/courses/<int:course_id>/export.pdf")
@@ -453,14 +514,13 @@ def export_course_pdf(course_id: int):
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
-    plans_with_items = _plans_with_items(db, course_id)
+    plans_with_items = _plans_with_items(db, course_id, course["le_minutes"])
     pdf = render_course_pdf(course, plans_with_items)
-    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
-    safe = safe.replace(" ", "_")[:60] or "kurs"
+    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "pdf")
     return Response(
         pdf,
         mimetype="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={safe}_gesamtplan.pdf"},
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
 
@@ -480,19 +540,19 @@ def export_selected(course_id: int):
         int(v) for v in request.form.getlist("plan_ids")
         if str(v).strip().isdigit()
     }
-    all_plans = _plans_with_items(db, course_id)
-    selected = [(p, items, n) for (p, items, n) in all_plans if p["id"] in ids]
+    all_plans = _plans_with_items(db, course_id, course["le_minutes"])
+    selected = [(p, items, f, s) for (p, items, f, s) in all_plans if p["id"] in ids]
     if not selected:
         selected = all_plans
     safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
     safe = safe.replace(" ", "_")[:60] or "kurs"
     if fmt == "pdf":
         data = render_course_pdf(course, selected)
-        mimetype, filename = "application/pdf", f"{safe}_gesamtplan.pdf"
+        mimetype = "application/pdf"
     else:
         data = render_course_xlsx(course, selected)
         mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        filename = f"{safe}_gesamtplan.xlsx"
+    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], fmt)
     return Response(
         data,
         mimetype=mimetype,
@@ -507,12 +567,11 @@ def export_course_xlsx(course_id: int):
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
-    plans_with_items = _plans_with_items(db, course_id)
+    plans_with_items = _plans_with_items(db, course_id, course["le_minutes"])
     data = render_course_xlsx(course, plans_with_items)
-    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
-    safe = safe.replace(" ", "_")[:60] or "kurs"
+    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "xlsx")
     return Response(
         data,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f"attachment; filename={safe}_gesamtplan.xlsx"},
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )

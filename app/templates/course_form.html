@@ -8,9 +8,22 @@
   <label>Titel
     <input name="title" value="{{ course.title if course else '' }}" required>
   </label>
-  <label>Wochentag / Uhrzeit (optional)
-    <input name="weekday" value="{{ course.weekday if course else '' }}" placeholder="z. B. Dienstag 17:00–17:45">
-  </label>
+  <div class="row-grid-3">
+    <label>Wochentag (optional)
+      <select name="weekday">
+        <option value="">— keiner —</option>
+        {% for d in ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] %}
+        <option value="{{ d }}" {{ 'selected' if course and course.weekday == d }}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Uhrzeit (optional)
+      <input type="time" name="course_time" value="{{ course.course_time if course and course.course_time else '' }}">
+    </label>
+    <label>Jahr(e) des Kurses (optional)
+      <input name="course_year" value="{{ course.course_year if course and course.course_year else '' }}" placeholder="z. B. 2024/25">
+    </label>
+  </div>
   <label>Ordner
     <select name="folder_id">
       <option value="">— kein Ordner —</option>

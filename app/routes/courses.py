@@ -134,25 +134,35 @@ def _course_settings_from_form() -> dict:
     }
 
 
+WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+
+
 def _save_course(db, course_id):
     title = request.form.get("title", "").strip()
     description = request.form.get("description", "").strip()
+    # Wochentag als Auswahl (kein Freitext), Uhrzeit separat
     weekday = request.form.get("weekday", "").strip()
+    if weekday not in WEEKDAYS:
+        weekday = ""
+    course_time = request.form.get("course_time", "").strip()
+    course_year = request.form.get("course_year", "").strip()
     folder_id = request.form.get("folder_id") or None
     if not title:
         return "Titel erforderlich.", 400
     settings = _course_settings_from_form()
     if course_id is None:
         cur = db.execute(
-            "INSERT INTO courses (title, description, folder_id, weekday,"
-            " le_minutes, lane_length, lanes, participants, trainers,"
+            "INSERT INTO courses (title, description, folder_id, weekday, course_time,"
+            " course_year, le_minutes, lane_length, lanes, participants, trainers,"
             " le_preference, le_tolerance, created_by, owner_id)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 title,
                 description,
                 folder_id,
                 weekday,
+                course_time,
+                course_year,
                 settings["le_minutes"],
                 settings["lane_length"],
                 settings["lanes"],
@@ -171,6 +181,7 @@ def _save_course(db, course_id):
             return error
         db.execute(
             "UPDATE courses SET title = ?, description = ?, folder_id = ?, weekday = ?,"
+            " course_time = ?, course_year = ?,"
             " le_minutes = ?, lane_length = ?, lanes = ?, participants = ?, trainers = ?,"
             " le_preference = ?, le_tolerance = ?, updated_at = datetime('now')"
             " WHERE id = ?",
@@ -179,6 +190,8 @@ def _save_course(db, course_id):
                 description,
                 folder_id,
                 weekday,
+                course_time,
+                course_year,
                 settings["le_minutes"],
                 settings["lane_length"],
                 settings["lanes"],
@@ -277,11 +290,12 @@ def duplicate(course_id: int):
     if error:
         return error
     new_id = db.execute(
-        "INSERT INTO courses (title, description, folder_id, weekday, le_minutes,"
-        " lane_length, lanes, participants, trainers, le_preference, le_tolerance,"
-        " created_by, owner_id)"
-        " SELECT title || ' (Kopie)', description, folder_id, weekday, le_minutes,"
-        " lane_length, lanes, participants, trainers, le_preference, le_tolerance, ?, ?"
+        "INSERT INTO courses (title, description, folder_id, weekday, course_time,"
+        " course_year, le_minutes, lane_length, lanes, participants, trainers,"
+        " le_preference, le_tolerance, created_by, owner_id)"
+        " SELECT title || ' (Kopie)', description, folder_id, weekday, course_time,"
+        " course_year, le_minutes, lane_length, lanes, participants, trainers,"
+        " le_preference, le_tolerance, ?, ?"
         " FROM courses WHERE id = ?",
         (g.user["id"], g.user["id"], course_id),
     ).lastrowid
