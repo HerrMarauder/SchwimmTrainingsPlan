@@ -40,7 +40,7 @@ h1 { font-size: 1.4rem; margin: 0.4rem 0 1rem; }
 h2 { font-size: 1.05rem; margin: 0.8rem 0 0.5rem; color: var(--primary-dark); }
 
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
-.page-head > div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.page-head > div { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 
 .btn {
   display: inline-block;
@@ -59,10 +59,13 @@ h2 { font-size: 1.05rem; margin: 0.8rem 0 0.5rem; color: var(--primary-dark); }
 .btn-danger { border-color: var(--danger); color: var(--danger); }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
-/* Icon-Buttons: nur Symbol statt Text, Bedeutung via title/aria-label */
-.btn-ico { padding: 0.32rem 0.42rem; line-height: 0; }
+/* Icon-Buttons: gleiche Hoehe wie Text-Buttons, Symbol zentriert,
+   Bedeutung via title/aria-label */
+.btn-ico { display: inline-flex; align-items: center; justify-content: center;
+  padding: 0.45rem 0.55rem; line-height: 0; vertical-align: middle; }
 .btn-ico svg { width: 15px; height: 15px; display: block; }
 .btn-ico.btn-primary { color: #fff; }
+.btn-small.btn-ico { padding: 0.25rem 0.45rem; }
 /* Symbol inline neben Buttontext (z. B. Trainingsmodus) */
 .ico-inline { width: 13px; height: 13px; vertical-align: -2px; }
 
@@ -212,8 +215,9 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
 .data-table thead th { background: var(--primary); color: #fff; }
 .data-table tbody tr:nth-child(even) { background: #eef2f6; }
 .data-table a { color: var(--primary-dark); }
-.actions { white-space: nowrap; }
-.actions form { display: inline; }
+/* Aktions-Spalte: alle Buttons gleichmaessig ausgerichtet */
+.actions { white-space: nowrap; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.actions form { display: contents; }
 
 .plan-table {
   width: 100%;
@@ -307,8 +311,9 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
 
   .btn { padding: 0.55rem 0.9rem; font-size: 0.95rem; }
   .btn-small { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
-  /* Touch: Icon-Buttons etwas groesser anfassen */
-  .btn-ico { padding: 0.45rem 0.55rem; }
+  /* Touch: Icon-Buttons etwas groesser anfassen (gleiche Hoehe wie .btn) */
+  .btn-ico { padding: 0.55rem 0.65rem; }
+  .btn-small.btn-ico { padding: 0.4rem 0.55rem; }
   .btn-ico svg { width: 17px; height: 17px; }
   .page-head > div, .row-actions, .actions { gap: 0.35rem; }
 

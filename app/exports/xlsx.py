@@ -2,8 +2,7 @@ from io import BytesIO
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter, range_boundaries
-from openpyxl.worksheet.properties import PageSetupProperties
+from openpyxl.utils import column_index_from_string, get_column_letter, range_boundaries
 
 
 THIN = Side(style="thin", color="000000")
@@ -41,16 +40,34 @@ def _merge(ws, ref, value, font, align, fill=None, border=BOX):
 def _page_setup(ws):
     ws.page_setup.orientation = "landscape"
     ws.page_setup.paperSize = 9
-    ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
-    # Immer auf genau eine A4-Seite skalieren (notfalls mit Freiflaeche)
-    ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 1
     ws.page_margins.left = 0.24
     ws.page_margins.right = 0
     ws.page_margins.top = 0.2
     ws.page_margins.bottom = 0.39
     ws.page_margins.header = 0
     ws.page_margins.footer = 0
+
+
+def _fit_one_page(ws, last_row: int, first_col: str = "B", last_col: str = "O"):
+    # Druckbereit auf einer A4-Querseite: Skalierung explizit berechnen
+    # (fitToPage wird von LibreOffice beim Drucken ignoriert). Freiflaeche
+    # auf der Seite ist bewusst erlaubt, rueber Skalieren entfaellt (max 100 %).
+    m = ws.page_margins
+    printable_w = 11.69 - m.left - m.right - 0.05
+    printable_h = 8.27 - m.top - m.bottom - 0.05
+    width_px = 0
+    for i in range(column_index_from_string(first_col), column_index_from_string(last_col) + 1):
+        col = get_column_letter(i)
+        dim = ws.column_dimensions.get(col)
+        width_px += round(7 * (dim.width if dim is not None and dim.width else 8.43)) + 5
+    natural_w = width_px / 96
+    height_pt = 0.0
+    for r in range(1, last_row + 1):
+        dim = ws.row_dimensions.get(r)
+        height_pt += dim.height if dim is not None and dim.height else 15.0
+    natural_h = height_pt / 72
+    scale = min(100, int(printable_w / natural_w * 100), int(printable_h / natural_h * 100))
+    ws.page_setup.scale = max(10, scale)
 
 
 def _apply_column_layout(ws):
@@ -131,6 +148,7 @@ def _write_plan_sheet(ws, plan, items, le_short: str = "", course_name: str = ""
     _apply_column_layout(ws)
     _page_setup(ws)
     ws.print_area = f"B1:O{max(row - 1, 3)}"
+    _fit_one_page(ws, max(row - 1, 3))
     return total
 
 
@@ -199,6 +217,7 @@ def render_course_xlsx(course, plans_with_items) -> bytes:
     _apply_column_layout(ws)
     _page_setup(ws)
     ws.print_area = f"B1:O{max(row - 1, 3)}"
+    _fit_one_page(ws, max(row - 1, 3))
 
     for plan, items, _le_full, le_short in plans_with_items:
         ws_unit = wb.create_sheet(_safe_sheet_title(plan["theme"] or plan["title"], used))
