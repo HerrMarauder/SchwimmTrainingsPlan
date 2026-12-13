@@ -13,7 +13,17 @@ bereits aufgerufene Pläne).
   Ort / Medien-Hilfsmittel / Bemerkungen), Übungen über **„Aus Katalog wählen"** in einem
   Dialog mit Details und Mehrfachauswahl einfügen
 - **Tags** für Übungen und Pläne, Filter im Katalog
-- **Export** als **PDF** (A4 quer) und **XLSX**
+- **Export** als **PDF** (A4 quer) und **XLSX** – überall über einen gemeinsamen
+  **Export-Button mit Formatauswahl** (PDF oder XLSX). Jeder Plan-Export trägt
+  den **Kursnamen** in der Fußzeile (PDF mittig unten, XLSX als Zeile unter der
+  Tabelle und in der Druck-Fußzeile). Im Kurs lassen sich über
+  **„Alle exportieren …"** alle oder **nur ausgewählte Trainingspläne**
+  (Teilauswahl per Checkbox) in einer PDF (eine Seite je Plan) bzw. einer
+  XLSX (ein Blatt je Plan) exportieren.
+- **Duplizieren**: Kurse (inkl. aller Trainingspläne, neuer Besitzer ist der
+  aktuelle Nutzer, ohne Freigaben), einzelne Trainingspläne (im selben Kurs,
+  ans Ende sortiert) und Katalogübungen (inkl. Tags und Materialanforderungen)
+  per Button duplizieren; Kopien erhalten den Zusatz " (Kopie)".
 - **Trainingsmodus**: Vollbild-Ansicht zum Abarbeiten eines konkreten Plans
   (Start im Plan-Detail oder per ▶-Button in der Kursansicht). Führt Schritt
   für Schritt durch die Einheiten, zeigt je Übung Dauer/Bahnen/Strecke,

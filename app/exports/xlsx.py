@@ -10,6 +10,7 @@ THIN = Side(style="thin", color="000000")
 BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 BOTTOM = Border(bottom=THIN)
 GRAY = PatternFill("solid", fgColor="D9D9D9")
+NO_BORDER = Border()
 CENTER = Alignment(wrap_text=True, vertical="center", horizontal="center")
 CONTENT_ALIGN = Alignment(wrap_text=True, vertical="center", horizontal="center")
 BOLD = Font(bold=True)
@@ -70,7 +71,7 @@ def _item_content(item) -> str:
     return "\n".join(parts)
 
 
-def _write_plan_sheet(ws, plan, items, plan_number: int | None):
+def _write_plan_sheet(ws, plan, items, plan_number: int | None, course_name: str = ""):
     total = sum(i["duration_minutes"] for i in items)
     theme = plan["theme"] or plan["title"]
     last_data_row = 2 + max(len(items), 1)
@@ -119,6 +120,13 @@ def _write_plan_sheet(ws, plan, items, plan_number: int | None):
         ws.row_dimensions[row].height = 30.75
         row += 1
 
+    if course_name:
+        # Kursname unter der Tabelle und in der Druck-Fusszeile des Plan-Blattes
+        _merge(ws, f"B{row}:O{row}", f"Kurs: {course_name}", NORM11,
+               Alignment(vertical="center", horizontal="left"), border=NO_BORDER)
+        ws.oddFooter.center.text = course_name
+        ws.oddFooter.center.size = 8
+        row += 1
     _apply_column_layout(ws)
     _page_setup(ws)
     ws.print_area = f"B1:O{max(row - 1, 3)}"
@@ -140,7 +148,9 @@ def render_plan_xlsx(plan, items, plan_number: int = 1) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Trainingsplan"
-    _write_plan_sheet(ws, plan, items, plan_number)
+    # Kursname unten im Einzell-Export (Feld kommt via load_plan mit)
+    course_name = plan["course_title"] if "course_title" in plan.keys() else ""
+    _write_plan_sheet(ws, plan, items, plan_number, course_name)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -183,13 +193,16 @@ def render_course_xlsx(course, plans_with_items) -> bytes:
         ws.row_dimensions[row].height = 30.75
         row += 1
 
+    # Auch das Gesamtplan-Blatt zeigt den Kursnamen in der Druck-Fusszeile
+    ws.oddFooter.center.text = course["title"]
+    ws.oddFooter.center.size = 8
     _apply_column_layout(ws)
     _page_setup(ws)
     ws.print_area = f"B1:O{max(row - 1, 3)}"
 
     for plan, items, _number in plans_with_items:
         ws_unit = wb.create_sheet(_safe_sheet_title(plan["theme"] or plan["title"], used))
-        _write_plan_sheet(ws_unit, plan, items, None)
+        _write_plan_sheet(ws_unit, plan, items, None, course["title"])
 
     buf = BytesIO()
     wb.save(buf)

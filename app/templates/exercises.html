@@ -143,6 +143,10 @@
           <td class="actions">
             {% if g.user.role != 'viewer' %}
             <a class="btn btn-small" href="{{ url_for('exercises.edit', exercise_id=e.id) }}">Bearbeiten</a>
+            <form class="inline" method="post" action="{{ url_for('exercises.duplicate', exercise_id=e.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+              <button class="btn btn-small" type="submit" title="Übung duplizieren">Duplizieren</button>
+            </form>
             <form class="inline" method="post" action="{{ url_for('exercises.delete', exercise_id=e.id) }}"
                   onsubmit="return confirm('Übung wirklich löschen?')">
               <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
