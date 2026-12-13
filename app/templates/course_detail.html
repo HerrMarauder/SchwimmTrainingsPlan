@@ -283,13 +283,12 @@
       <label><input type="checkbox" data-sel-all> Alle auswählen</label>
       <label><input type="checkbox" data-sel-future> Alle zukünftigen (ab heute)</label>
     </div>
-    <div class="catalog-list">
+    <div class="plan-select-list">
       {% for plan in plans %}
-      <label class="catalog-item">
+      <label class="plan-select-row">
         <input type="checkbox" name="plan_ids" value="{{ plan.id }}" data-date="{{ plan.plan_date or '' }}">
-        <span class="catalog-info"><strong>{{ plan.theme or plan.title }}</strong>
-          <span class="muted">{{ plan.plan_date or '' }}</span>
-        </span>
+        <span class="plan-select-title">{{ plan.theme or plan.title }}</span>
+        <span class="plan-select-date">{{ plan.plan_date or '–' }}</span>
       </label>
       {% else %}
       <p class="muted" style="padding: 0.6rem">Keine Trainingspläne vorhanden.</p>
