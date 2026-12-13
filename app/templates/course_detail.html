@@ -76,22 +76,22 @@
         <td>{{ le.exact }} LE</td>
         {% endif %}
         <td class="actions">
-          <a class="btn btn-small btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus">▶</a>
+          <a class="btn btn-small btn-primary btn-ico" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus" aria-label="Trainingsmodus"><svg><use href="#i-play"/></svg></a>
           {% if can_export or can_edit %}
-          <button type="button" class="btn btn-small" data-export-open
+          <button type="button" class="btn btn-small btn-ico" data-export-open title="Exportieren (PDF/XLSX)" aria-label="Exportieren"
                   data-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id) }}"
-                  data-xlsx-url="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">Export</button>
+                  data-xlsx-url="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}"><svg><use href="#i-export"/></svg></button>
           {% endif %}
           <form class="inline" method="post" action="{{ url_for('plans.duplicate', plan_id=plan.id) }}">
             <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
-            <button class="btn btn-small" type="submit" title="Trainingsplan duplizieren">Duplizieren</button>
+            <button class="btn btn-small btn-ico" type="submit" title="Trainingsplan duplizieren" aria-label="Duplizieren"><svg><use href="#i-copy"/></svg></button>
           </form>
           {% if can_edit %}
-          <a class="btn btn-small" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
+          <a class="btn btn-small btn-ico" href="{{ url_for('plans.edit', plan_id=plan.id) }}" title="Bearbeiten" aria-label="Bearbeiten"><svg><use href="#i-edit"/></svg></a>
           <form class="inline" method="post" action="{{ url_for('plans.delete', plan_id=plan.id) }}"
                 onsubmit="return confirm('Trainingsplan wirklich löschen?')">
             <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
-            <button class="btn btn-small btn-danger" type="submit">Löschen</button>
+            <button class="btn btn-small btn-danger btn-ico" type="submit" title="Löschen" aria-label="Löschen"><svg><use href="#i-trash"/></svg></button>
           </form>
           {% endif %}
         </td>

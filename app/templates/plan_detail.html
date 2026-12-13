@@ -9,18 +9,19 @@
 <div class="page-head">
   <h1>{{ plan.title }}</h1>
   <div>
-    <a class="btn btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}">▶ Trainingsmodus</a>
+    <a class="btn btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}">
+      <svg class="ico-inline"><use href="#i-play"/></svg> Trainingsmodus</a>
     {% if can_export %}
-    <button type="button" class="btn" data-export-open
+    <button type="button" class="btn btn-ico" data-export-open title="Exportieren (PDF/XLSX)" aria-label="Exportieren"
             data-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id) }}"
-            data-xlsx-url="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}">Exportieren …</button>
+            data-xlsx-url="{{ url_for('plans.export_xlsx', plan_id=plan.id) }}"><svg><use href="#i-export"/></svg></button>
     {% endif %}
     <form class="inline" method="post" action="{{ url_for('plans.duplicate', plan_id=plan.id) }}">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
-      <button class="btn" type="submit">Duplizieren</button>
+      <button class="btn btn-ico" type="submit" title="Duplizieren" aria-label="Duplizieren"><svg><use href="#i-copy"/></svg></button>
     </form>
     {% if can_edit %}
-    <a class="btn" href="{{ url_for('plans.edit', plan_id=plan.id) }}">Bearbeiten</a>
+    <a class="btn btn-ico" href="{{ url_for('plans.edit', plan_id=plan.id) }}" title="Bearbeiten" aria-label="Bearbeiten"><svg><use href="#i-edit"/></svg></a>
     {% endif %}
   </div>
 </div>
