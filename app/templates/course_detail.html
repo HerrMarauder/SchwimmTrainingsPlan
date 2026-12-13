@@ -279,10 +279,14 @@
         <option value="png">PNG (ein langes Bild)</option>
       </select>
     </label>
+    <div class="bulk-selectors">
+      <label><input type="checkbox" data-sel-all> Alle auswählen</label>
+      <label><input type="checkbox" data-sel-future> Alle zukünftigen (ab heute)</label>
+    </div>
     <div class="catalog-list">
       {% for plan in plans %}
       <label class="catalog-item">
-        <input type="checkbox" name="plan_ids" value="{{ plan.id }}">
+        <input type="checkbox" name="plan_ids" value="{{ plan.id }}" data-date="{{ plan.plan_date or '' }}">
         <span class="catalog-info"><strong>{{ plan.theme or plan.title }}</strong>
           <span class="muted">{{ plan.plan_date or '' }}</span>
         </span>

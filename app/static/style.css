@@ -164,7 +164,7 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
 .catalog-item {
   display: flex;
   gap: 0.7rem;
-  align-items: flex-start;
+  align-items: center;
   padding: 0.55rem 0.7rem;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
@@ -173,9 +173,24 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
 }
 .catalog-item:last-child { border-bottom: none; }
 .catalog-item:hover { background: var(--bg, #f5f5f5); }
-.catalog-item input[type="checkbox"] { margin-top: 0.25rem; }
 .catalog-info { font-size: 0.88rem; }
 .catalog-info .muted { display: block; font-size: 0.8rem; }
+
+/* Auswahl-Helfer im Bulk-Export-Dialog */
+.bulk-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.4rem 0;
+}
+.bulk-selectors label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 400;
+  margin: 0;
+  cursor: pointer;
+}
 
 /* Vorschau der Katalog-Ubernahme */
 .transfer-preview {
