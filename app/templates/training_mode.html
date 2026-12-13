@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Trainingsmodus – {{ plan.title }} – Schwimmplaner{% endblock %}
+{% block content %}
+<div class="trainmode" id="trainmode"
+     data-items="{{ items | map(attribute='duration_minutes') | join(',') }}"
+     data-total="{{ total }}">
+  <header class="tm-head">
+    <a class="btn btn-small" href="{{ url_for('plans.detail', plan_id=plan.id) }}">✕ Beenden</a>
+    <div class="tm-title">
+      <strong>{{ plan.theme or plan.title }}</strong>
+      <span class="muted">{{ course.title }} · {{ total }} min gesamt</span>
+    </div>
+    <label class="inline-label tm-toggle">
+      <input type="checkbox" id="tm-timer-toggle"> Timer
+    </label>
+  </header>
+
+  <div class="tm-progress" id="tm-progress">
+    <div class="tm-bar"><div class="tm-bar-fill" id="tm-bar"></div></div>
+    <div class="tm-meta">
+      <span id="tm-step">Einheit 1 / {{ items | length }}</span>
+      <span id="tm-total-time">0:00 / {{ total }}:00 min</span>
+    </div>
+  </div>
+
+  <main class="tm-card" id="tm-card">
+    <div class="tm-count" id="tm-count" hidden>00:00</div>
+    <div class="tm-index muted" id="tm-index"></div>
+    <h1 id="tm-title"></h1>
+    <p class="tm-durations muted" id="tm-durations"></p>
+    <p class="tm-content" id="tm-content"></p>
+    <dl class="tm-facts">
+      <div id="tm-fact-location"><dt>Ort</dt><dd></dd></div>
+      <div id="tm-fact-media"><dt>Medien / Hilfsmittel</dt><dd></dd></div>
+      <div id="tm-fact-remarks"><dt>Bemerkungen</dt><dd></dd></div>
+    </dl>
+    <p class="tm-next muted" id="tm-next"></p>
+  </main>
+
+  <footer class="tm-controls" id="tm-controls">
+    <button type="button" class="btn" id="tm-prev" title="Zurück (←)">◀ Zurück</button>
+    <button type="button" class="btn btn-primary tm-play" id="tm-play" title="Timer Start/Pause (Leertaste)">▶ Start</button>
+    <button type="button" class="btn" id="tm-next-btn" title="Weiter (→)">Weiter ▶</button>
+  </footer>
+
+  <div class="tm-done" id="tm-done" hidden>
+    <h1>🎉 Training beendet</h1>
+    <p class="muted">Gesamtdauer: <span id="tm-done-total"></span> min</p>
+    <a class="btn btn-primary" href="{{ url_for('plans.detail', plan_id=plan.id) }}">Zurück zum Plan</a>
+  </div>
+
+  <noscript><p class="flash">Der Trainingsmodus benötigt JavaScript.</p></noscript>
+</div>
+
+<script type="application/json" id="tm-data">{{ items | tojson }}</script>
+<script>
+(function () {
+  // Einheiten serverseitig als JSON; durations fuer den Timer in Sekunden
+  var items = JSON.parse(document.getElementById("tm-data").textContent);
+  var durations = document.getElementById("trainmode").dataset.items
+    .split(",").filter(Boolean).map(function (m) { return parseInt(m, 10) * 60; });
+  var totalSec = durations.reduce(function (a, b) { return a + b; }, 0);
+  var idx = 0, remaining = 0, running = false, tick = null;
+  var elapsed = 0; // gemessene Gesamtzeit ueber alle Einheiten
+  var $ = function (id) { return document.getElementById(id); };
+
+  function fmt(s) {
+    s = Math.max(0, Math.round(s));
+    return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+  }
+
+  function render() {
+    var item = items[idx] || {};
+    $("tm-step").textContent = "Einheit " + (idx + 1) + " / " + durations.length;
+    $("tm-bar").style.width = ((idx) / durations.length * 100) + "%";
+    $("tm-index").textContent = "Übung " + (idx + 1) + " von " + durations.length;
+    $("tm-title").textContent = item.title || "";
+    var dur = [];
+    if (item.duration_minutes) dur.push(item.duration_minutes + " min");
+    if (item.laps) dur.push(item.laps + " Bahnen");
+    if (item.distance_m) dur.push(("" + item.distance_m).replace(".", ",") + " m");
+    $("tm-durations").textContent = dur.join(" · ");
+    $("tm-content").textContent = item.content || "";
+    var facts = [
+      ["tm-fact-location", "Ort", item.location],
+      ["tm-fact-media", "Medien / Hilfsmittel", item.media],
+      ["tm-fact-remarks", "Bemerkungen", item.remarks],
+    ];
+    facts.forEach(function (f) {
+      var el = $(f[0]);
+      el.hidden = !f[2];
+      if (f[2]) el.querySelector("dd").textContent = f[2];
+    });
+    var next = items[idx + 1];
+    $("tm-next").textContent = next
+      ? "Als Nächstes: " + (next.title || "") + (next.duration_minutes ? " (" + next.duration_minutes + " min)" : "")
+      : "Letzte Einheit";
+    $("tm-prev").disabled = idx === 0;
+    remaining = durations[idx];
+    updateCount();
+    $("tm-play").textContent = running ? "⏸ Pause" : "▶ Start";
+  }
+
+  function updateCount() {
+    var on = $("tm-timer-toggle").checked;
+    $("tm-count").hidden = !on;
+    if (on) $("tm-count").textContent = fmt(remaining);
+    $("tm-total-time").textContent = fmt(elapsed) + " / " + fmt(totalSec) + " min";
+  }
+
+  function finish() {
+    running = false;
+    clearInterval(tick);
+    releaseWakeLock();
+    $("tm-card").hidden = true;
+    $("tm-controls").hidden = true;
+    $("tm-progress").hidden = true;
+    $("tm-done").hidden = false;
+    $("tm-done-total").textContent = (elapsed / 60).toFixed(0);
+  }
+
+  function signal() {
+    // Visuelles Signal beim Einheitenwechsel; Vibration wo unterstuetzt
+    $("tm-card").classList.add("tm-flash");
+    setTimeout(function () { $("tm-card").classList.remove("tm-flash"); }, 900);
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  }
+
+  function nextUnit() {
+    if (idx < durations.length - 1) { idx += 1; render(); }
+    else { $("tm-bar").style.width = "100%"; finish(); }
+  }
+
+  function startPause() {
+    if (!durations.length) return;
+    if (running) {
+      running = false;
+      clearInterval(tick);
+      releaseWakeLock();
+      $("tm-play").textContent = "▶ Start";
+      return;
+    }
+    running = true;
+    $("tm-play").textContent = "⏸ Pause";
+    requestWakeLock();
+    tick = setInterval(function () {
+      remaining -= 1;
+      elapsed += 1;
+      updateCount();
+      if (remaining <= 0) { signal(); nextUnit(); }
+    }, 1000);
+  }
+
+  var wakeLock = null;
+  function requestWakeLock() {
+    // Bildschirm wachhalten, wenn unterstuetzt (PWA/Mobil besonders nuetzlich)
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      navigator.wakeLock.request("screen").then(function (wl) { wakeLock = wl; }).catch(function () {});
+    }
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release(); wakeLock = null; }
+  }
+
+  $("tm-play").addEventListener("click", startPause);
+  $("tm-next-btn").addEventListener("click", function () {
+    if (running) { elapsed += (durations[idx] - remaining); remaining = 0; }
+    nextUnit();
+  });
+  $("tm-prev").addEventListener("click", function () {
+    if (idx > 0) { idx -= 1; running = false; clearInterval(tick); releaseWakeLock(); render(); }
+  });
+  $("tm-timer-toggle").addEventListener("change", updateCount);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight") $("tm-next-btn").click();
+    if (e.key === "ArrowLeft") $("tm-prev").click();
+    if (e.key === " ") { e.preventDefault(); startPause(); }
+  });
+
+  render();
+})();
+</script>
+{% endblock %}

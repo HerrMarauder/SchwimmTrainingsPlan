@@ -14,6 +14,14 @@ bereits aufgerufene Pläne).
   Dialog mit Details und Mehrfachauswahl einfügen
 - **Tags** für Übungen und Pläne, Filter im Katalog
 - **Export** als **PDF** (A4 quer) und **XLSX**
+- **Trainingsmodus**: Vollbild-Ansicht zum Abarbeiten eines konkreten Plans
+  (Start im Plan-Detail oder per ▶-Button in der Kursansicht). Führt Schritt
+  für Schritt durch die Einheiten, zeigt je Übung Dauer/Bahnen/Strecke,
+  Inhalte, Ort, Medien inkl. Materialkurzfassung und eine Vorschau der
+  nächsten Einheit. **Optionaler Timer** pro Einheit mit automatischem
+  Weiterwechsel, Fortschrittsbalken, Gesamtzeit, Signal (Farbwechsel +
+  Vibration) und Bildschirm-Wachhalten (Wake Lock) – Standard ist manuelles
+  Weiterklicken. Bedienbar per Touch oder Tastatur (←/→, Leertaste).
 - **Login**: OIDC (PocketID, Code Flow + PKCE) **und** lokale Benutzer
 - **Sichere Sessions**: Serverseitige Sessions in SQLite, HttpOnly-Cookie
   (SameSite=Lax, Secure hinter HTTPS), Idle-Timeout + absolute Lifetime,
