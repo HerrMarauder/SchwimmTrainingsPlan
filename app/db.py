@@ -55,6 +55,11 @@ def init_db(app):
         _backfill_course_owner(conn)
         # Verbrauchsmaterial wird im Materialbedarf summiert, Geraete nur max. gleichzeitig
         _ensure_column(conn, "materials", "is_consumable", "INTEGER NOT NULL DEFAULT 0")
+        # Theorie/Praxis-Unterscheidung: Einheiten ohne Bahnen/Strecke,
+        # Katalogeintraege nur im passenden Bereich anbieten
+        _ensure_column(conn, "training_plans", "unit_type", "TEXT NOT NULL DEFAULT 'praxis'")
+        _ensure_column(conn, "exercises", "scope", "TEXT NOT NULL DEFAULT 'praxis'")
+        _ensure_column(conn, "materials", "scope", "TEXT NOT NULL DEFAULT 'praxis'")
         _ensure_column(conn, "exercises", "laps", "INTEGER")
         _ensure_column(conn, "exercises", "distance_m", "REAL")
         _ensure_column(conn, "plan_items", "laps", "INTEGER")

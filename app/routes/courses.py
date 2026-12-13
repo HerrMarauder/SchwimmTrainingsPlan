@@ -305,9 +305,9 @@ def duplicate(course_id: int):
     ).fetchall():
         new_plan_id = db.execute(
             "INSERT INTO training_plans (course_id, title, theme, plan_date,"
-            " total_duration, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            " total_duration, position, unit_type, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (new_id, plan["title"], plan["theme"], plan["plan_date"],
-             plan["total_duration"], plan["position"], g.user["id"]),
+             plan["total_duration"], plan["position"], plan["unit_type"], g.user["id"]),
         ).lastrowid
         db.execute(
             "INSERT INTO plan_items (plan_id, exercise_id, position, duration_minutes,"

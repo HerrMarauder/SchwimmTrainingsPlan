@@ -101,6 +101,12 @@
   <input type="search" name="q" placeholder="Übungen suchen…" value="{{ search }}">
   {% if current_category %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
   {% if current_tag %}<input type="hidden" name="tag" value="{{ current_tag }}">{% endif %}
+  <select name="scope" style="width:auto">
+    <option value="" {{ 'selected' if not current_scope }}>Alle Bereiche</option>
+    <option value="praxis" {{ 'selected' if current_scope == 'praxis' }}>Praxis</option>
+    <option value="theorie" {{ 'selected' if current_scope == 'theorie' }}>Theorie</option>
+    <option value="beides" {{ 'selected' if current_scope == 'beides' }}>Nur Theorie &amp; Praxis</option>
+  </select>
   <button class="btn" type="submit">Suchen</button>
 </form>
 
@@ -135,6 +141,7 @@
       {% for e in exercises %}
         <tr>
           <td><strong>{{ e.title }}</strong>
+            {% if e.scope != 'praxis' %}<span class="badge-muted">{{ 'Theorie & Praxis' if e.scope == 'beides' else 'Theorie' }}</span>{% endif %}
             {% if e.content %}<div class="muted clamp">{{ e.content }}</div>{% endif %}</td>
           <td>{{ e.category_name or '—' }}</td>
           <td>{{ e.location or '—' }}</td>

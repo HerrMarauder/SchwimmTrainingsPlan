@@ -29,14 +29,49 @@ from ..permissions import (
 
 bp = Blueprint("plans", __name__)
 
+UNIT_TYPES = ("praxis", "theorie")
 
-def _catalog_data(db):
+
+def _unit_type_from_form(default="praxis"):
+    # Einheitstyp aus Formular/Query; unbekannte Werte fallen auf Praxis zurueck
+    value = (request.form.get("unit_type") or request.args.get("type") or default).strip()
+    return value if value in UNIT_TYPES else "praxis"
+
+
+def _scope_condition(unit_type: str) -> str:
+    # Katalogfilter: Theorie-Einheiten sehen nur Theorie-/Beides-UEbungen
+    return "scope IN ('theorie','beides')" if unit_type == "theorie" else "scope IN ('praxis','beides')"
+
+
+def _scope_exercises(db, unit_type, plan_id=None):
+    # Katalogauswahl passend zum Einheitstyp; bereits verknuepfte UEbungen bleiben sichtbar
+    where = _scope_condition(unit_type)
+    params = []
+    if plan_id:
+        where = (f"({where} OR id IN (SELECT exercise_id FROM plan_items"
+                 " WHERE plan_id = ? AND exercise_id IS NOT NULL))")
+        params.append(plan_id)
+    return db.execute(
+        f"SELECT id, title, content, location, media, remarks, laps, distance_m, scope"
+        f" FROM exercises WHERE {where} ORDER BY title COLLATE NOCASE",
+        params,
+    ).fetchall()
+
+
+def _catalog_data(db, unit_type="praxis", plan_id=None):
     """Katalog fuer das Auswahl-Modal im Plan-Editor: alle Felder plus
     Materialnamen, als JSON-Map id -> Übung (clientseitiges Einfügen)."""
     data = {}
+    where = _scope_condition(unit_type)
+    params = []
+    if plan_id:
+        where = (f"({where} OR id IN (SELECT exercise_id FROM plan_items"
+                 " WHERE plan_id = ? AND exercise_id IS NOT NULL))")
+        params.append(plan_id)
     for row in db.execute(
-        "SELECT id, title, content, location, media, remarks, laps, distance_m"
-        " FROM exercises ORDER BY title COLLATE NOCASE"
+        f"SELECT id, title, content, location, media, remarks, laps, distance_m, scope"
+        f" FROM exercises WHERE {where} ORDER BY title COLLATE NOCASE",
+        params,
     ).fetchall():
         mats = db.execute(
             "SELECT COALESCE(m.name, em.name) AS name"
@@ -57,16 +92,15 @@ def create(course_id: int):
     course, error = load_course(db, course_id, PERM_EDIT)
     if error:
         return error
+    unit_type = _unit_type_from_form()
     if request.method == "POST":
         return _save_plan(db, course_id, None)
     # Vollständige Felder, damit das Katalog-Modal Details anzeigen kann
-    exercises = db.execute(
-        "SELECT id, title, content, location, media, remarks, laps, distance_m"
-        " FROM exercises ORDER BY title COLLATE NOCASE"
-    ).fetchall()
     return render_template(
-        "plan_form.html", course=course, plan=None, items=[], exercises=exercises,
-        tags="", catalog_data=_catalog_data(db),
+        "plan_form.html", course=course, plan=None, items=[],
+        exercises=_scope_exercises(db, unit_type),
+        tags="", catalog_data=_catalog_data(db, unit_type),
+        unit_type=unit_type,
     )
 
 
@@ -205,10 +239,7 @@ def edit(plan_id: int):
         (plan_id,),
     ).fetchall()
     # Vollständige Felder, damit das Katalog-Modal Details anzeigen kann
-    exercises = db.execute(
-        "SELECT id, title, content, location, media, remarks, laps, distance_m"
-        " FROM exercises ORDER BY title COLLATE NOCASE"
-    ).fetchall()
+    unit_type = plan["unit_type"] if plan["unit_type"] in UNIT_TYPES else "praxis"
     course_row = db.execute(
         "SELECT id, title, lane_length FROM courses WHERE id = ?",
         (plan["course_id"],),
@@ -218,10 +249,11 @@ def edit(plan_id: int):
         course=course_row,
         plan=plan,
         items=items,
-        exercises=exercises,
+        exercises=_scope_exercises(db, unit_type, plan_id),
         tags=tags_for_plan(db, plan_id),
-        catalog_data=_catalog_data(db),
+        catalog_data=_catalog_data(db, unit_type, plan_id),
         plan_nav=_plan_nav(db, plan_id, plan["course_id"]),
+        unit_type=unit_type,
     )
 
 
@@ -281,9 +313,9 @@ def _save_plan(db, course_id, plan_id):
             (course_id,),
         ).fetchone()["p"]
         cur = db.execute(
-            "INSERT INTO training_plans (title, theme, plan_date, course_id, position, created_by)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (*values, nxt, g.user["id"]),
+            "INSERT INTO training_plans (title, theme, plan_date, course_id, position, unit_type, created_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (*values, nxt, _unit_type_from_form(), g.user["id"]),
         )
         plan_id = cur.lastrowid
     else:
@@ -352,9 +384,9 @@ def duplicate(plan_id: int):
     ).fetchone()["p"]
     new_id = db.execute(
         "INSERT INTO training_plans (course_id, title, theme, plan_date,"
-        " total_duration, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        " total_duration, position, unit_type, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (plan["course_id"], plan["title"] + " (Kopie)", plan["theme"],
-         plan["plan_date"], plan["total_duration"], nxt, g.user["id"]),
+         plan["plan_date"], plan["total_duration"], nxt, plan["unit_type"], g.user["id"]),
     ).lastrowid
     db.execute(
         "INSERT INTO plan_items (plan_id, exercise_id, position, duration_minutes,"

@@ -16,18 +16,44 @@
     <input type="checkbox" name="is_consumable" style="width:auto">
     Verbrauchsmaterial (wird im Bedarf summiert)
   </label>
+  <label>Bereich
+    <select name="scope">
+      <option value="praxis">Praxis</option>
+      <option value="theorie">Theorie</option>
+      <option value="beides">Theorie &amp; Praxis</option>
+    </select>
+  </label>
   <button class="btn btn-primary" type="submit">+ Material anlegen</button>
+</form>
+
+<form class="searchbar" method="get" style="margin-bottom: 1rem">
+  <label class="inline-label" style="width:auto">Bereich filtern
+    <select name="scope" style="width:auto">
+      <option value="" {{ 'selected' if not current_scope }}>Alle</option>
+      <option value="praxis" {{ 'selected' if current_scope == 'praxis' }}>Praxis</option>
+      <option value="theorie" {{ 'selected' if current_scope == 'theorie' }}>Theorie</option>
+      <option value="beides" {{ 'selected' if current_scope == 'beides' }}>Nur Theorie &amp; Praxis</option>
+    </select>
+  </label>
+  <button class="btn" type="submit">Filtern</button>
 </form>
 
 <div class="table-wrap">
 <table class="data-table">
-  <thead><tr><th>Name</th><th>Beschreibung</th><th>Verbrauchsmaterial</th><th>Verwendet in</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Beschreibung</th><th>Verbrauchsmaterial</th><th>Bereich</th><th>Verwendet in</th><th></th></tr></thead>
   <tbody>
   {% for m in materials %}
     <tr>
       <td><input form="edit-{{ m.id }}" name="name" value="{{ m.name }}" required></td>
       <td><input form="edit-{{ m.id }}" name="description" value="{{ m.description }}" placeholder="Beschreibung"></td>
       <td><input form="edit-{{ m.id }}" type="checkbox" name="is_consumable" style="width:auto" {{ 'checked' if m.is_consumable }} title="Verbrauchsmaterial wird im Materialbedarf summiert statt maximal gleichzeitig gezählt"></td>
+      <td>
+        <select form="edit-{{ m.id }}" name="scope">
+          <option value="praxis" {{ 'selected' if m.scope == 'praxis' }}>Praxis</option>
+          <option value="theorie" {{ 'selected' if m.scope == 'theorie' }}>Theorie</option>
+          <option value="beides" {{ 'selected' if m.scope == 'beides' }}>Theorie &amp; Praxis</option>
+        </select>
+      </td>
       <td>{{ m.usage_count }} Übung(en)</td>
       <td class="actions">
         <form id="edit-{{ m.id }}" method="post" action="{{ url_for('materials.edit', material_id=m.id) }}">
@@ -42,7 +68,7 @@
       </td>
     </tr>
   {% else %}
-    <tr><td colspan="5" class="muted">Noch keine Materialien. Lege oben das erste an.</td></tr>
+    <tr><td colspan="6" class="muted">Noch keine Materialien. Lege oben das erste an.</td></tr>
   {% endfor %}
   </tbody>
 </table>
