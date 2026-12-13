@@ -96,6 +96,6 @@
     <button type="button" class="btn" data-catalog-close>Abbrechen</button>
   </div>
 </dialog>
-<script type="application/json" id="catalog-data">{{ catalog_data | safe }}</script>
+<script type="application/json" id="catalog-data">{{ catalog_data | tojson }}</script>
 {% endif %}
 {% endblock %}

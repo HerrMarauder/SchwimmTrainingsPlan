@@ -2,7 +2,7 @@ from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from ..auth import role_required
 from ..db import get_db
-from ..helpers import breadcrumb, folder_tree
+from ..helpers import breadcrumb
 
 bp = Blueprint("folders", __name__, url_prefix="/folders")
 

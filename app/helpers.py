@@ -1,4 +1,3 @@
-from flask import g
 
 
 def ensure_tags(db, tag_string: str) -> list[int]:
@@ -100,10 +99,6 @@ def breadcrumb(db, folder_id: int | None):
         parts.append(row)
         folder_id = row["parent_id"]
     return list(reversed(parts))
-
-
-def current_user():
-    return g.get("user")
 
 
 def le_exact(minutes: float, le_minutes: float) -> float | None:

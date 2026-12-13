@@ -547,6 +547,34 @@ def _export_filename(prefix: str, parts, ext: str) -> str:
     return "_".join(c for c in comps if c) + f".{ext}"
 
 
+def _plan_pdf_bytes(db, plan) -> bytes:
+    # Gemeinsame PDF-Erzeugung fuer Einzelplan-Exporte (pdf + png)
+    course = db.execute(
+        "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
+    ).fetchone()
+    labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
+    le_full, _le_short = labels.get(plan["id"], ("", ""))
+    items = _export_items(db, plan["id"])
+    return render_plan_pdf(plan, items, le_full, _course_footer(db, plan["course_id"]))
+
+
+def _course_pdf_bytes(db, course, plans_with_items=None) -> bytes:
+    # Gemeinsame PDF-Erzeugung fuer Kurs-Exporte; ohne Auswahl alle Plaene
+    if plans_with_items is None:
+        plans_with_items = _plans_with_items(db, course["id"], course["le_minutes"])
+    return render_course_pdf(course, plans_with_items)
+
+
+def _export_response(data: bytes, filename: str, fmt: str) -> Response:
+    # Einheitlicher Datei-Download (PDF oder PNG) mit sicherem Dateinamen
+    mimetype = "application/pdf" if fmt == "pdf" else PNG_MIMETYPE
+    return Response(
+        data,
+        mimetype=mimetype,
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
 @bp.route("/plans/<int:plan_id>/export.pdf")
 @login_required
 def export_pdf(plan_id: int):
@@ -554,21 +582,10 @@ def export_pdf(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
-    course = db.execute(
-        "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
-    ).fetchone()
-    labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
-    le_full, _le_short = labels.get(plan["id"], ("", ""))
-    items = _export_items(db, plan_id)
-    pdf = render_plan_pdf(plan, items, le_full, _course_footer(db, plan["course_id"]))
     filename = _export_filename(
         "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "pdf"
     )
-    return Response(
-        pdf,
-        mimetype="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
-    )
+    return _export_response(_plan_pdf_bytes(db, plan), filename, "pdf")
 
 
 @bp.route("/plans/<int:plan_id>/export.png")
@@ -579,22 +596,10 @@ def export_png(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
-    course = db.execute(
-        "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
-    ).fetchone()
-    labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
-    le_full, _le_short = labels.get(plan["id"], ("", ""))
-    items = _export_items(db, plan_id)
-    pdf = render_plan_pdf(plan, items, le_full, _course_footer(db, plan["course_id"]))
-    data = pdf_to_png(pdf)
     filename = _export_filename(
         "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "png"
     )
-    return Response(
-        data,
-        mimetype=PNG_MIMETYPE,
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
-    )
+    return _export_response(pdf_to_png(_plan_pdf_bytes(db, plan)), filename, "png")
 
 
 @bp.route("/courses/<int:course_id>/export.pdf")
@@ -604,14 +609,8 @@ def export_course_pdf(course_id: int):
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
-    plans_with_items = _plans_with_items(db, course_id, course["le_minutes"])
-    pdf = render_course_pdf(course, plans_with_items)
     filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "pdf")
-    return Response(
-        pdf,
-        mimetype="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
-    )
+    return _export_response(_course_pdf_bytes(db, course), filename, "pdf")
 
 
 @bp.route("/courses/<int:course_id>/export-selected", methods=["POST"])
@@ -634,20 +633,11 @@ def export_selected(course_id: int):
     selected = [(p, items, f, s) for (p, items, f, s) in all_plans if p["id"] in ids]
     if not selected:
         selected = all_plans
-    safe = "".join(c if c.isalnum() or c in "-_ " else "" for c in course["title"]).strip()
-    safe = safe.replace(" ", "_")[:60] or "kurs"
-    if fmt == "pdf":
-        data = render_course_pdf(course, selected)
-        mimetype = "application/pdf"
-    else:
-        data = pdf_to_png(render_course_pdf(course, selected))
-        mimetype = PNG_MIMETYPE
     filename = _export_filename("Kursplan", [course["title"], course["course_year"]], fmt)
-    return Response(
-        data,
-        mimetype=mimetype,
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
-    )
+    data = _course_pdf_bytes(db, course, selected)
+    if fmt == "png":
+        data = pdf_to_png(data)
+    return _export_response(data, filename, fmt)
 
 
 @bp.route("/courses/<int:course_id>/export.png")
@@ -658,12 +648,5 @@ def export_course_png(course_id: int):
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
-    plans_with_items = _plans_with_items(db, course_id, course["le_minutes"])
-    pdf = render_course_pdf(course, plans_with_items)
-    data = pdf_to_png(pdf)
     filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "png")
-    return Response(
-        data,
-        mimetype=PNG_MIMETYPE,
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
-    )
+    return _export_response(pdf_to_png(_course_pdf_bytes(db, course)), filename, "png")

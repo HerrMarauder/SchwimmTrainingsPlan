@@ -1,6 +1,6 @@
-from flask import Blueprint, g, redirect, render_template, request, url_for
+from flask import Blueprint, g, render_template, request, url_for
 
-from ..auth import login_required, role_required
+from ..auth import login_required
 from ..db import get_db
 from ..themes import available_schemes, get_default_scheme_key
 
@@ -33,9 +33,3 @@ def profile():
         saved=saved,
         manage_url=url_for("admin.themes") if g.user["role"] == "admin" else None,
     )
-
-
-@bp.route("/einstellungen/darstellung", methods=["GET", "POST"])
-@role_required("admin")
-def admin_default():
-    return redirect(url_for("admin.appearance"))

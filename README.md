@@ -196,7 +196,7 @@ Konflikte zusammengeführt wurden.
 
 | Variable | Bedeutung |
 |---|---|
-| `SECRET_KEY` | Pflicht, ≥ 32 Zeichen, sichert Sessions |
+| `SECRET_KEY` | Pflicht, ≥ 32 Zeichen, sichert Sessions (Start bricht ab, wenn kürzer; ohne Variable wird ein dauerhafter Schlüssel in `DATA_DIR/secret_key` erzeugt) |
 | `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASSWORD` | erster Admin (Passwort leer = Zufall im Log) |
 | `OIDC_*` | PocketID-Anbindung (siehe oben; im Adminbereich überschreibbar, Panel füllt Lücken) |
 | `OIDC_AUTOCREATE` | `0` = OIDC-Benutzer nicht automatisch anlegen (Standard: anlegen; auch im Adminbereich schaltbar) |
