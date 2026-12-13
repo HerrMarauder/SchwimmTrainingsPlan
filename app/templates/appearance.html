@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Darstellung – Schwimmplaner{% endblock %}
+{% block title %}{{ 'Darstellung – Schwimmplaner' if is_admin_page else 'Profil – Schwimmplaner' }}{% endblock %}
 {% block content %}
-<h1>{{ 'Standard-Farbschema festlegen' if is_admin_page else 'Darstellung' }}</h1>
+<h1>{{ 'Standard-Farbschema festlegen' if is_admin_page else 'Profil' }}</h1>
 {% if is_admin_page %}
 <p class="muted">Dieses Farbschema gilt für alle Benutzer, die kein eigenes Schema gewählt haben.</p>
 {% else %}
@@ -40,4 +40,21 @@
     <button class="btn btn-primary" type="submit">Speichern</button>
   </div>
 </form>
+
+{% if not is_admin_page %}
+<section class="card" style="margin-top: 1.5rem; max-width: 30rem">
+  <h2>Passwort ändern</h2>
+  {% if g.user['auth_source'] == 'oidc' %}
+  <p class="muted">Dein Login läuft über OIDC. Das Passwort wird im Identity-Provider (z. B. PocketID) verwaltet.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('users.change_own_password') }}" class="stack" style="gap: 0.5rem">
+    <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+    <input type="password" name="current_password" placeholder="Aktuelles Passwort" required>
+    <input type="password" name="new_password" placeholder="Neues Passwort (mind. 8 Zeichen)" required minlength="8">
+    <input type="password" name="confirm_password" placeholder="Neues Passwort wiederholen" required minlength="8">
+    <button class="btn btn-primary" type="submit">Passwort ändern</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}
