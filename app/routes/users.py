@@ -1,4 +1,4 @@
-from flask import Blueprint, g, redirect, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from ..auth import hash_password, role_required, verify_password
 from ..db import get_db
@@ -59,8 +59,12 @@ def update(user_id: int):
     if role not in ROLES:
         role = user["role"]
     active = 1 if request.form.get("active") == "on" else 0
-    if user["id"] == g.user["id"] and (role != "admin" or not active):
-        return "Der eigene Admin-Account kann nicht deaktiviert oder degradiert werden.", 400
+    if user["id"] == g.user["id"]:
+        # Eigener Account: Rolle und Status bleiben unveraenderlich (die
+        # Aktive-Checkbox ist im Formular deaktiviert); Name/E-Mail/Passwort
+        # werden trotzdem gespeichert statt den ganzen Update abzubrechen
+        role = user["role"]
+        active = user["active"]
     db.execute(
         "UPDATE users SET role = ?, active = ?, name = ?, email = ? WHERE id = ?",
         (
@@ -101,16 +105,24 @@ def change_own_password():
     db = get_db()
     current = request.form.get("current_password", "")
     new = request.form.get("new_password", "")
+    confirm = request.form.get("confirm_password", "")
     user = db.execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone()
     if user["auth_source"] == "oidc":
-        return "Passwortänderung über OIDC nicht möglich.", 400
+        flash("Passwortänderung über OIDC nicht möglich – bitte im Identity-Provider ändern.")
+        return redirect(url_for("appearance.profile"))
     if not verify_password(current, user["password_hash"]):
-        return "Aktuelles Passwort ist falsch.", 403
+        flash("Aktuelles Passwort ist falsch.")
+        return redirect(url_for("appearance.profile"))
     if len(new) < 8:
-        return "Neues Passwort muss mindestens 8 Zeichen haben.", 400
+        flash("Neues Passwort muss mindestens 8 Zeichen haben.")
+        return redirect(url_for("appearance.profile"))
+    if confirm and new != confirm:
+        flash("Die neuen Passwörter stimmen nicht überein.")
+        return redirect(url_for("appearance.profile"))
     db.execute(
         "UPDATE users SET password_hash = ? WHERE id = ?",
         (hash_password(new), user["id"]),
     )
     db.commit()
-    return redirect(url_for("courses.index"))
+    flash("Passwort geändert.")
+    return redirect(url_for("appearance.profile"))
