@@ -7,6 +7,8 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from ..helpers import format_le, le_exact, le_rounded
+
 
 class FooterCanvas(pdfcanvas.Canvas):
     def __init__(self, *args, footer_left: str = "", footer_center: str = "", **kwargs):
@@ -199,17 +201,53 @@ def render_course_pdf(course, plans_with_items) -> bytes:
 
     story = [Paragraph(_esc(course["title"]), title_style), Spacer(1, 3 * mm)]
 
-    gesamt = [[p("LE", body_bold), p("Thema", body_bold), p("Zeitansatz", body_bold)]]
+    # LE-Angaben wie in der App: exakt/gerundet je Kurseinstellung,
+    # Summenzeile und Theorie-Anteil separat
+    pref = course["le_preference"]
+    le_minutes = course["le_minutes"] or 45
+
+    def _le_cells(minutes, style):
+        cells = []
+        if pref in ("both", "exact"):
+            cells.append(p(f"{format_le(le_exact(minutes, le_minutes))} LE", style))
+        if pref in ("both", "rounded"):
+            rounded = le_rounded(minutes, le_minutes, course["le_tolerance"])
+            cells.append(p(f"{rounded} LE" if rounded is not None else "außerhalb Toleranz", style))
+        return cells
+
+    header = [p("LE", body_bold), p("Thema", body_bold), p("Zeitansatz", body_bold)]
+    if pref in ("both", "exact"):
+        header.append(p("LE exakt", body_bold))
+    if pref in ("both", "rounded"):
+        header.append(p("LE gerundet", body_bold))
+    gesamt = [header]
+    total_minutes = 0
+    theory_minutes = 0
     for plan, items, le_full, le_short in plans_with_items:
+        minutes = sum(i["duration_minutes"] for i in items)
+        total_minutes += minutes
+        if plan["unit_type"] == "theorie":
+            theory_minutes += minutes
         theme = _theme_label(plan)
         gesamt.append(
-            [
-                p(le_short),
-                p(theme),
-                p(f"{sum(i['duration_minutes'] for i in items)} min"),
-            ]
+            [p(le_short), p(theme), p(f"{minutes} min"), *_le_cells(minutes, body)]
         )
-    gesamt_table = Table(gesamt, colWidths=[25 * mm, 190 * mm, 30 * mm], repeatRows=1)
+    gesamt.append(
+        [
+            p("Summe", body_bold),
+            p(""),
+            p(f"{total_minutes} min", body_bold),
+            *_le_cells(total_minutes, body_bold),
+        ]
+    )
+    col_widths = [25 * mm, 190 * mm, 30 * mm]
+    if pref in ("both", "exact"):
+        col_widths[1] -= 30 * mm
+        col_widths.append(30 * mm)
+    if pref in ("both", "rounded"):
+        col_widths[1] -= 30 * mm
+        col_widths.append(30 * mm)
+    gesamt_table = Table(gesamt, colWidths=col_widths, repeatRows=1)
     gesamt_table.setStyle(
         TableStyle(
             [
@@ -227,6 +265,16 @@ def render_course_pdf(course, plans_with_items) -> bytes:
     story.append(Paragraph("Gesamtplan", ParagraphStyle(
         "h2", parent=body_bold, fontSize=12, spaceBefore=4, spaceAfter=4)))
     story.append(gesamt_table)
+    if theory_minutes:
+        theory_note = (
+            f"davon Theorie: {theory_minutes} Minuten"
+            f" ({format_le(le_exact(theory_minutes, le_minutes))} LE exakt"
+        )
+        if pref in ("both", "rounded"):
+            rounded = le_rounded(theory_minutes, le_minutes, course["le_tolerance"])
+            theory_note += f", {rounded} LE gerundet" if rounded is not None else ", außerhalb Toleranz"
+        theory_note += ")"
+        story.append(Paragraph(_esc(theory_note), muted))
 
     for plan, items, le_full, le_short in plans_with_items:
         total = sum(i["duration_minutes"] for i in items)
