@@ -18,7 +18,11 @@
   Ablehnen); passt keine, ist die Anmeldung erlaubt.
   Einzelne IPs (z. B. <code>192.168.1.5</code>) oder Bereiche als CIDR
   (<code>192.168.0.0/24</code>) sind möglich.<br>
-  Deine aktuelle IP-Adresse: <strong>{{ client_ip }}</strong>
+  Erkannte Klient-IP-Adresse: <strong>{{ client_ip }}</strong><br>
+  Direktverbindung zum Container: <strong>{{ remote_ip }}</strong> –
+  zeigt die Seite die Proxy-IP statt deiner, fehlt diese Adresse in
+  <code>TRUSTED_PROXIES</code> (oder die Proxy sendet kein
+  <code>X-Forwarded-For</code>).
 </p>
 {% endif %}
 
