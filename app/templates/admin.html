@@ -21,6 +21,10 @@
     <h2>OIDC-Anmeldung</h2>
     <p class="muted">PocketID / OpenID Connect konfigurieren{% if oidc_configured %} (Discovery vorhanden){% endif %}</p>
   </a>
+  <a class="card admin-card" href="{{ url_for('admin.ip_rules') }}">
+    <h2>IP-Zugriff</h2>
+    <p class="muted">Anmeldung nach IP-Adresse einschränken (z. B. Admin nur aus dem lokalen Netz)</p>
+  </a>
 </section>
 
 <section>

@@ -1,9 +1,10 @@
 import re
 
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..auth import role_required
 from ..db import get_db
+from ..iprules import RULE_ACTIONS, client_ip, parse_network
 from ..oidc import OIDC_SETTING_KEYS
 from ..themes import (
     THEMES,
@@ -350,3 +351,56 @@ def _validate(form) -> str | None:
         if form[field] and not COLOR_RE.match(form[field]):
             return f"Ungültige Farbe im Feld {COLOR_LABELS[field]}."
     return None
+
+
+@bp.route("/ip-zugriff", methods=["GET", "POST"])
+@role_required("admin")
+def ip_rules():
+    db = get_db()
+    if request.method == "POST":
+        cidr = request.form.get("cidr", "").strip()
+        action = request.form.get("action", "deny")
+        if parse_network(cidr) is None:
+            flash("Ungültige IP oder CIDR – Beispiel: 192.168.1.0/24")
+        else:
+            if action not in RULE_ACTIONS:
+                action = "deny"
+            pos = db.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 AS p FROM ip_rules"
+            ).fetchone()["p"]
+            db.execute(
+                "INSERT INTO ip_rules (cidr, action, position) VALUES (?, ?, ?)",
+                (cidr, action, pos),
+            )
+            db.commit()
+            flash("Regel hinzugefügt.")
+        return redirect(url_for("admin.ip_rules"))
+    rules = db.execute("SELECT * FROM ip_rules ORDER BY position, id").fetchall()
+    return render_template("admin_ip.html", rules=rules, client_ip=client_ip())
+
+
+@bp.route("/ip-zugriff/<int:rule_id>/loeschen", methods=["POST"])
+@role_required("admin")
+def ip_rule_delete(rule_id: int):
+    db = get_db()
+    db.execute("DELETE FROM ip_rules WHERE id = ?", (rule_id,))
+    db.commit()
+    return redirect(url_for("admin.ip_rules"))
+
+
+@bp.route("/ip-zugriff/<int:rule_id>/bewegen", methods=["POST"])
+@role_required("admin")
+def ip_rule_move(rule_id: int):
+    # Reihenfolge aendern: Regel mit Nachbar tauschen, Positionen neu vergeben
+    db = get_db()
+    direction = request.form.get("direction")
+    ids = [r["id"] for r in db.execute("SELECT id FROM ip_rules ORDER BY position, id")]
+    if rule_id in ids:
+        i = ids.index(rule_id)
+        j = i - 1 if direction == "up" else i + 1
+        if 0 <= j < len(ids):
+            ids[i], ids[j] = ids[j], ids[i]
+            for pos, rid in enumerate(ids, start=1):
+                db.execute("UPDATE ip_rules SET position = ? WHERE id = ?", (pos, rid))
+            db.commit()
+    return redirect(url_for("admin.ip_rules"))

@@ -25,7 +25,7 @@
   <h2>Bestehende Benutzer</h2>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Benutzername</th><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Quelle</th><th>Aktiv</th><th>Passwort neu setzen</th><th></th></tr></thead>
+    <thead><tr><th>Benutzername</th><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Quelle</th><th>Aktiv</th><th>Passwort neu setzen</th><th>IP-Regeln</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
       <tr>
@@ -44,6 +44,7 @@
         <td>{{ 'OIDC' if u.auth_source == 'oidc' else 'Lokal' }}</td>
         <td><input type="checkbox" name="active" {{ 'checked' if u.active }} {{ 'disabled' if u.id == g.user.id }}></td>
         <td><input type="password" name="password" placeholder="(leer = unverändert)"></td>
+        <td title="IP-Zugriffsregeln für diesen Account anwenden"><input type="checkbox" name="ip_rules" {{ 'checked' if u.ip_rules_enabled }}></td>
         <td class="actions">
           <button class="btn btn-small" type="submit">Speichern</button>
         </td>
@@ -51,7 +52,7 @@
       </tr>
       {% if u.id != g.user.id %}
       <tr>
-        <td colspan="8">
+        <td colspan="9">
           <form method="post" action="{{ url_for('users.delete', user_id=u.id) }}" class="inline"
                 onsubmit="return confirm('Benutzer {{ u.username }} wirklich löschen?')">
             <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">

@@ -66,12 +66,14 @@ def update(user_id: int):
         role = user["role"]
         active = user["active"]
     db.execute(
-        "UPDATE users SET role = ?, active = ?, name = ?, email = ? WHERE id = ?",
+        "UPDATE users SET role = ?, active = ?, name = ?, email = ?,"
+        " ip_rules_enabled = ? WHERE id = ?",
         (
             role,
             active,
             request.form.get("name", "").strip(),
             request.form.get("email", "").strip(),
+            1 if request.form.get("ip_rules") == "on" else 0,
             user_id,
         ),
     )

@@ -37,6 +37,8 @@ def init_db(app):
     try:
         conn.executescript(script)
         _ensure_column(conn, "users", "color_scheme", "TEXT NOT NULL DEFAULT ''")
+        # IP-Zugriffsregeln pro Account zuschaltbar (Default: aus = keine Einschraenkung)
+        _ensure_column(conn, "users", "ip_rules_enabled", "INTEGER NOT NULL DEFAULT 0")
         _migrate_users_role(conn)
         _migrate_course_shares(conn)
         _ensure_column(conn, "courses", "owner_id", "INTEGER REFERENCES users(id)")
