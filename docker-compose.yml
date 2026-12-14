@@ -20,6 +20,9 @@ services:
       SESSION_LIFETIME_HOURS: ${SESSION_LIFETIME_HOURS:-12}
       SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-2}
       URL_SCHEME: ${URL_SCHEME:-http}
+      # IPs/CIDRs der Reverse Proxy (kommasepariert), damit die echten
+      # Klient-IPs aus X-Forwarded-For spoof-sicher uebernommen werden
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       - schwimmplaner-data:/data
 

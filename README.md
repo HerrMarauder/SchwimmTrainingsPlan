@@ -27,6 +27,13 @@ bereits aufgerufene Pläne).
   Default-Admin auf das lokale Netz beschränken. Hinter einem Reverse Proxy wird
   die `X-Forwarded-For`-Adresse verwendet, aber nur wenn die direkte Verbindung
   aus einem privaten/lokalen Netz kommt (kein Spoofing von außen).
+- **Reverse-Proxy-Erkennung (`TRUSTED_PROXIES`)**: Sind IPs/CIDRs der Proxy
+  gesetzt (kommasepariert, z. B. `TRUSTED_PROXIES=10.0.0.5,172.18.0.0/16`), gilt
+  der strenge Modus: Nur Verbindungen aus diesen Netzen dürfen
+  `X-Forwarded-For` beisteuern; die echte Klient-IP ist dann das rechte
+  Kettenglied, das kein vertrauter Proxy ist (mehrere Proxy-Hops und von
+  Klienten eingeschleuste Header werden korrekt aussortiert).
+  Ohne die Variable gilt der einfache Bestandmodus wie oben.
 - **Export** als **PDF** (A4 quer) und **PNG** (Bild, parallel zur PDF
   gerendert) – überall über einen gemeinsamen
   **Export-Button mit Formatauswahl** (PDF oder PNG). Jeder Plan-Export trägt
