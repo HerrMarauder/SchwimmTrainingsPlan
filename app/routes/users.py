@@ -94,6 +94,7 @@ def delete(user_id: int):
         return "Eigener Account kann nicht gelöscht werden.", 400
     db = get_db()
     db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    db.execute("DELETE FROM ip_rules WHERE user_id = ?", (user_id,))
     db.execute("DELETE FROM users WHERE id = ?", (user_id,))
     db.commit()
     return redirect(url_for("users.index"))

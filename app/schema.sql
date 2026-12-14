@@ -216,3 +216,12 @@ CREATE TABLE IF NOT EXISTS oidc_state (
     return_to TEXT NOT NULL DEFAULT '/',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS ip_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    cidr TEXT NOT NULL,
+    action TEXT NOT NULL DEFAULT 'deny',
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

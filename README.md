@@ -18,6 +18,15 @@ bereits aufgerufene Pläne).
   Ort / Medien-Hilfsmittel / Bemerkungen), Übungen über **„Aus Katalog wählen"** in einem
   Dialog mit Details und Mehrfachauswahl einfügen
 - **Tags** für Übungen und Pläne, Filter im Katalog
+- **IP-Zugriffsregeln** (Adminbereich): Anmeldungskontrolle nach IP-Adresse.
+  **Standard-Regeln** gelten automatisch für alle Konten; **konto-eigene Regeln**
+  (eigene Seite je Konto) ersetzen sie für dieses Konto. Regeln bestehen aus
+  IP/CIDR (z. B. `192.168.0.0/24`) und Wirkung (Erlauben/Ablehnen), sind frei
+  sortierbar und werden von oben nach unten geprüft – die erste passende Regel
+  gewinnt; passt keine, ist die Anmeldung erlaubt. Damit lässt sich z. B. der
+  Default-Admin auf das lokale Netz beschränken. Hinter einem Reverse Proxy wird
+  die `X-Forwarded-For`-Adresse verwendet, aber nur wenn die direkte Verbindung
+  aus einem privaten/lokalen Netz kommt (kein Spoofing von außen).
 - **Export** als **PDF** (A4 quer) und **PNG** (Bild, parallel zur PDF
   gerendert) – überall über einen gemeinsamen
   **Export-Button mit Formatauswahl** (PDF oder PNG). Jeder Plan-Export trägt

@@ -1,9 +1,10 @@
 import re
 
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..auth import role_required
 from ..db import get_db
+from ..iprules import RULE_ACTIONS, client_ip, parse_network
 from ..oidc import OIDC_SETTING_KEYS
 from ..themes import (
     THEMES,
@@ -350,3 +351,118 @@ def _validate(form) -> str | None:
         if form[field] and not COLOR_RE.match(form[field]):
             return f"Ungültige Farbe im Feld {COLOR_LABELS[field]}."
     return None
+
+
+@bp.route("/ip-zugriff", defaults={"user_id": None})
+@bp.route("/ip-zugriff/<int:user_id>")
+@role_required("admin")
+def ip_rules(user_id):
+    db = get_db()
+    scope_user = None
+    if user_id is not None:
+        scope_user = db.execute(
+            "SELECT id, username FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if scope_user is None:
+            return redirect(url_for("admin.ip_rules"))
+    rules = db.execute(
+        "SELECT * FROM ip_rules WHERE user_id IS ? ORDER BY position, id",
+        (user_id,),
+    ).fetchall()
+    accounts = db.execute(
+        "SELECT u.id, u.username, COUNT(r.id) AS rule_count FROM users u"
+        " LEFT JOIN ip_rules r ON r.user_id = u.id"
+        " GROUP BY u.id ORDER BY u.username COLLATE NOCASE"
+    ).fetchall()
+    return render_template(
+        "admin_ip.html",
+        rules=rules,
+        scope_user=scope_user,
+        accounts=accounts,
+        client_ip=client_ip(),
+    )
+
+
+@bp.route("/ip-zugriff/regeln", methods=["POST"])
+@role_required("admin")
+def ip_rule_add():
+    # Neue Regel: Standard (user_id leer) oder fuer ein bestimmtes Konto
+    db = get_db()
+    cidr = request.form.get("cidr", "").strip()
+    action = request.form.get("action", "deny")
+    user_raw = request.form.get("user_id", "").strip()
+    user_id = int(user_raw) if user_raw.isdigit() else None
+    if user_id is not None:
+        exists = db.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not exists:
+            user_id = None
+    if parse_network(cidr) is None:
+        flash("Ungültige IP oder CIDR – Beispiel: 192.168.1.0/24")
+    else:
+        if action not in RULE_ACTIONS:
+            action = "deny"
+        pos = db.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 AS p FROM ip_rules WHERE user_id IS ?",
+            (user_id,),
+        ).fetchone()["p"]
+        db.execute(
+            "INSERT INTO ip_rules (user_id, cidr, action, position) VALUES (?, ?, ?, ?)",
+            (user_id, cidr, action, pos),
+        )
+        db.commit()
+        flash("Regel hinzugefügt.")
+    if user_id is not None:
+        return redirect(url_for("admin.ip_rules", user_id=user_id))
+    return redirect(url_for("admin.ip_rules"))
+
+
+@bp.route("/ip-zugriff/regeln/<int:rule_id>/loeschen", methods=["POST"])
+@role_required("admin")
+def ip_rule_delete(rule_id: int):
+    db = get_db()
+    rule = db.execute("SELECT user_id FROM ip_rules WHERE id = ?", (rule_id,)).fetchone()
+    db.execute("DELETE FROM ip_rules WHERE id = ?", (rule_id,))
+    db.commit()
+    if rule and rule["user_id"] is not None:
+        return redirect(url_for("admin.ip_rules", user_id=rule["user_id"]))
+    return redirect(url_for("admin.ip_rules"))
+
+
+@bp.route("/ip-zugriff/regeln/<int:rule_id>/bewegen", methods=["POST"])
+@role_required("admin")
+def ip_rule_move(rule_id: int):
+    # Reihenfolge innerhalb des eigenen Geltungsbereichs aendern (Standard oder
+    # Konto): Regel mit Nachbar tauschen, Positionen neu vergeben
+    db = get_db()
+    direction = request.form.get("direction")
+    rule = db.execute("SELECT user_id FROM ip_rules WHERE id = ?", (rule_id,)).fetchone()
+    if rule is not None:
+        ids = [
+            r["id"]
+            for r in db.execute(
+                "SELECT id FROM ip_rules WHERE user_id IS ? ORDER BY position, id",
+                (rule["user_id"],),
+            )
+        ]
+        if rule_id in ids:
+            i = ids.index(rule_id)
+            j = i - 1 if direction == "up" else i + 1
+            if 0 <= j < len(ids):
+                ids[i], ids[j] = ids[j], ids[i]
+                for pos, rid in enumerate(ids, start=1):
+                    db.execute("UPDATE ip_rules SET position = ? WHERE id = ?", (pos, rid))
+                db.commit()
+        if rule["user_id"] is not None:
+            return redirect(url_for("admin.ip_rules", user_id=rule["user_id"]))
+    return redirect(url_for("admin.ip_rules"))
+
+
+@bp.route("/ip-zugriff/<int:user_id>/zuruecksetzen", methods=["POST"])
+@role_required("admin")
+def ip_rule_reset(user_id: int):
+    # Eigene Konto-Regeln loeschen -> wieder Standard-Regeln fuer dieses Konto
+    db = get_db()
+    db.execute("DELETE FROM ip_rules WHERE user_id = ?", (user_id,))
+    db.commit()
+    flash("Konto-Regeln gelöscht – es gelten wieder die Standard-Regeln.")
+    return redirect(url_for("admin.ip_rules", user_id=user_id))
