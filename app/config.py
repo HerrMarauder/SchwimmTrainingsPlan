@@ -24,6 +24,10 @@ class Config:
         if s.strip()
     ]
 
+    # IPs/CIDRs der vertrauten Reverse Proxy (kommasepariert, leer = einfacher
+    # Bestandmodus: XFF nur bei privater/loopback-Direktverbindung)
+    TRUSTED_PROXIES = os.environ.get("TRUSTED_PROXIES", "")
+
     APP_NAME = "Schwimmplaner"
     DEFAULT_ADMIN_USER = os.environ.get("DEFAULT_ADMIN_USER", "admin")
     DEFAULT_ADMIN_PASSWORD = os.environ.get("DEFAULT_ADMIN_PASSWORD", "")
