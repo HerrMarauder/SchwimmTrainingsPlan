@@ -381,6 +381,7 @@ def ip_rules(user_id):
         accounts=accounts,
         client_ip=client_ip(),
         remote_ip=request.remote_addr,
+        xff_header=(request.headers.get("X-Forwarded-For") or "").strip(),
     )
 
 
