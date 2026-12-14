@@ -219,6 +219,8 @@ Konflikte zusammengeführt wurden.
 | `SESSION_LIFETIME_HOURS` | absolute Session-Laufzeit (Standard 12 h) |
 | `SESSION_IDLE_HOURS` | Idle-Timeout (Standard 2 h) |
 | `URL_SCHEME` | `https` setzen, wenn HTTPS-Proxy vorgeschaltet ist (Secure-Cookie) |
+| `LOG_LEVEL` | Log-Level (Standard `INFO`); `docker logs` zeigt Start, Fehler und je Anfrage eine Access-Log-Zeile mit Direktverbindung |
+| `ACCESS_LOG` | `0` = Access-Log-Zeilen abschalten (Standard: an) |
 | `PORT` | Container-Port (Standard 8080) |
 
 Daten liegen in `/data` (SQLite + Schlüsseldatei) – Volume `schwimmplaner-data`.
