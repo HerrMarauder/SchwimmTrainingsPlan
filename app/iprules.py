@@ -30,17 +30,30 @@ def parse_network(cidr: str):
 
 
 def login_allowed(db, user) -> bool:
-    """IP-Regeln fuer einen Account auswerten. Nur wirksam, wenn im
-    Account aktiviert. Regeln laufen nach position (aufsteigend), die erste
-    passende Regel gewinnt; ohne Treffer gilt: erlaubt."""
-    if not user["ip_rules_enabled"]:
+    """IP-Regeln fuer einen Account auswerten. Eigene Konto-Regeln gewinnen;
+    ohne eigene greifen die Standard-Regeln (user_id IS NULL). Regeln laufen
+    nach position (aufsteigend), die erste passende Regel gewinnt; ohne
+    Treffer gilt: erlaubt. Ganz ohne Regeln ist die Anmeldung unbeschraenkt."""
+    own = db.execute(
+        "SELECT COUNT(*) AS c FROM ip_rules WHERE user_id = ?", (user["id"],)
+    ).fetchone()["c"]
+    if own:
+        rules = db.execute(
+            "SELECT cidr, action FROM ip_rules WHERE user_id = ? ORDER BY position, id",
+            (user["id"],),
+        ).fetchall()
+    else:
+        rules = db.execute(
+            "SELECT cidr, action FROM ip_rules WHERE user_id IS NULL ORDER BY position, id"
+        ).fetchall()
+    if not rules:
         return True
     try:
         ip = ipaddress.ip_address(client_ip())
     except ValueError:
-        # Regeln aktiv, aber keine auswertbare Adresse -> sicherheitshalber ablehnen
+        # Regeln vorhanden, aber keine auswertbare Adresse -> sicherheitshalber ablehnen
         return False
-    for rule in db.execute("SELECT cidr, action FROM ip_rules ORDER BY position, id"):
+    for rule in rules:
         net = parse_network(rule["cidr"])
         if net is not None and ip.version == net.version and ip in net:
             return rule["action"] == "allow"

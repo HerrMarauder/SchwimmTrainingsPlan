@@ -1,17 +1,30 @@
 {% extends "base.html" %}
 {% block title %}IP-Zugriff – Schwimmplaner{% endblock %}
 {% block content %}
-<h1>IP-Zugriffsregeln</h1>
+{% if scope_user %}
+<h1>IP-Regeln für „{{ scope_user.username }}“</h1>
 <p class="muted">
-  Regeln wirken nur für Konten, bei denen in der <a href="{{ url_for('users.index') }}">Benutzerverwaltung</a>
-  „IP-Regeln anwenden“ aktiviert ist. Sie werden von oben nach unten geprüft – die erste
-  passende Regel entscheidet (Erlauben oder Ablehnen). Passt keine Regel, ist die Anmeldung erlaubt.
-  Einzelne IPs (z. B. <code>192.168.1.5</code>) oder Bereiche als CIDR (<code>192.168.0.0/24</code>) sind möglich.<br>
+  Diese Konto-Regeln <strong>ersetzen</strong> die Standard-Regeln für dieses Konto.
+  Ohne eigene Regeln gelten die <a href="{{ url_for('admin.ip_rules') }}">Standard-Regeln</a>.
+  Die Regeln werden von oben nach unten geprüft – die erste passende Regel entscheidet;
+  passt keine, ist die Anmeldung erlaubt.
+</p>
+{% else %}
+<h1>IP-Zugriffsregeln (Standard)</h1>
+<p class="muted">
+  Diese Standard-Regeln gelten <strong>automatisch für alle Konten</strong>, solange
+  diese keine eigenen Konto-Regeln haben (siehe Kontoliste unten). Die Regeln werden
+  von oben nach unten geprüft – die erste passende Regel entscheidet (Erlauben oder
+  Ablehnen); passt keine, ist die Anmeldung erlaubt.
+  Einzelne IPs (z. B. <code>192.168.1.5</code>) oder Bereiche als CIDR
+  (<code>192.168.0.0/24</code>) sind möglich.<br>
   Deine aktuelle IP-Adresse: <strong>{{ client_ip }}</strong>
 </p>
+{% endif %}
 
-<form method="post" class="row-grid-5" style="margin-bottom: 1.2rem">
+<form method="post" action="{{ url_for('admin.ip_rule_add') }}" class="row-grid-5" style="margin-bottom: 1.2rem">
   <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  {% if scope_user %}<input type="hidden" name="user_id" value="{{ scope_user.id }}">{% endif %}
   <input name="cidr" placeholder="IP oder CIDR, z. B. 192.168.0.0/24" required>
   <select name="action">
     <option value="deny">Ablehnen</option>
@@ -48,9 +61,38 @@
       </td>
     </tr>
   {% else %}
-    <tr><td colspan="4" class="muted">Keine Regeln vorhanden – für aktivierte Konten ist die Anmeldung uneingeschränkt möglich.</td></tr>
+    <tr><td colspan="4" class="muted">{% if scope_user %}Keine eigenen Regeln – für dieses Konto gelten die Standard-Regeln.{% else %}Keine Regeln vorhanden – die Anmeldung ist uneingeschränkt möglich.{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+
+{% if scope_user %}
+<form method="post" action="{{ url_for('admin.ip_rule_reset', user_id=scope_user.id) }}" class="inline"
+      onsubmit="return confirm('Eigene Regeln für {{ scope_user.username }} löschen? Danach gelten die Standard-Regeln.')"
+      style="margin-top: 1rem">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <button class="btn btn-small btn-danger" type="submit">Eigene Regeln löschen (Standard gilt wieder)</button>
+</form>
+<p><a class="btn btn-small" href="{{ url_for('admin.ip_rules') }}">Zurück zu den Standard-Regeln</a></p>
+{% else %}
+<section style="margin-top: 2rem">
+  <h2>Konto-eigene Regeln</h2>
+  <p class="muted">Konten mit eigenen Regeln: diese ersetzen die Standard-Regeln.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Konto</th><th>Eigene Regeln</th><th></th></tr></thead>
+    <tbody>
+    {% for a in accounts %}
+      <tr>
+        <td>{{ a.username }}</td>
+        <td>{{ a.rule_count }}</td>
+        <td class="actions"><a class="btn btn-small" href="{{ url_for('admin.ip_rules', user_id=a.id) }}">Verwalten</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

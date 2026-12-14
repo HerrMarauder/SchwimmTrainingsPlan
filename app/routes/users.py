@@ -66,14 +66,12 @@ def update(user_id: int):
         role = user["role"]
         active = user["active"]
     db.execute(
-        "UPDATE users SET role = ?, active = ?, name = ?, email = ?,"
-        " ip_rules_enabled = ? WHERE id = ?",
+        "UPDATE users SET role = ?, active = ?, name = ?, email = ? WHERE id = ?",
         (
             role,
             active,
             request.form.get("name", "").strip(),
             request.form.get("email", "").strip(),
-            1 if request.form.get("ip_rules") == "on" else 0,
             user_id,
         ),
     )
@@ -96,6 +94,7 @@ def delete(user_id: int):
         return "Eigener Account kann nicht gelöscht werden.", 400
     db = get_db()
     db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    db.execute("DELETE FROM ip_rules WHERE user_id = ?", (user_id,))
     db.execute("DELETE FROM users WHERE id = ?", (user_id,))
     db.commit()
     return redirect(url_for("users.index"))
