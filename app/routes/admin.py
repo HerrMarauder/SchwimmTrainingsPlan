@@ -380,6 +380,7 @@ def ip_rules(user_id):
         scope_user=scope_user,
         accounts=accounts,
         client_ip=client_ip(),
+        remote_ip=request.remote_addr,
     )
 
 
