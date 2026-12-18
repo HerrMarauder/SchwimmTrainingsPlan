@@ -2,6 +2,7 @@
 {% block title %}Materialkatalog – Schwimmplaner{% endblock %}
 {% block content %}
 <h1>Materialkatalog</h1>
+<p><a class="btn" href="{{ url_for('data.export_catalog') }}">Übungs-/Materialkatalog Export (JSON)</a></p>
 <p class="muted">Zentrale Liste der Materialien. Übungen wählen daraus im Übungsformular; neue Materialien können auch direkt beim Anlegen einer Übung (Freitext) entstehen.</p>
 
 <form method="post" action="{{ url_for('materials.create') }}" class="row-grid-3" style="margin-bottom: 1rem">

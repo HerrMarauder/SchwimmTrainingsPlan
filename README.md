@@ -18,35 +18,19 @@ bereits aufgerufene Pläne).
   Ort / Medien-Hilfsmittel / Bemerkungen), Übungen über **„Aus Katalog wählen"** in einem
   Dialog mit Details und Mehrfachauswahl einfügen
 - **Tags** für Übungen und Pläne, Filter im Katalog
-- **IP-Zugriffsregeln** (Adminbereich): Anmeldungskontrolle nach IP-Adresse.
-  **Standard-Regeln** gelten automatisch für alle Konten; **konto-eigene Regeln**
-  (eigene Seite je Konto) ersetzen sie für dieses Konto. Regeln bestehen aus
-  IP/CIDR (z. B. `192.168.0.0/24`) und Wirkung (Erlauben/Ablehnen), sind frei
-  sortierbar und werden von oben nach unten geprüft – die erste passende Regel
-  gewinnt; passt keine, ist die Anmeldung erlaubt. Damit lässt sich z. B. der
-  Default-Admin auf das lokale Netz beschränken. Hinter einem Reverse Proxy wird
-  die `X-Forwarded-For`-Adresse verwendet, aber nur wenn die direkte Verbindung
-  aus einem privaten/lokalen Netz kommt (kein Spoofing von außen).
-- **Reverse-Proxy-Erkennung (`TRUSTED_PROXIES`)**: Sind IPs/CIDRs der Proxy
-  gesetzt (kommasepariert, z. B. `TRUSTED_PROXIES=10.0.0.5,172.18.0.0/16`), gilt
-  der strenge Modus: Nur Verbindungen aus diesen Netzen dürfen
-  `X-Forwarded-For` beisteuern; die echte Klient-IP ist dann das rechte
-  Kettenglied, das kein vertrauter Proxy ist (mehrere Proxy-Hops und von
-  Klienten eingeschleuste Header werden korrekt aussortiert).
-  Ohne die Variable gilt der einfache Bestandmodus wie oben.
-- **Export** als **PDF** (A4 quer) und **PNG** (Bild, parallel zur PDF
-  gerendert) – überall über einen gemeinsamen
-  **Export-Button mit Formatauswahl** (PDF oder PNG). Jeder Plan-Export trägt
-  den **Kursnamen mit Jahr(e)** in der Fußzeile; die linke Fußzeile mit
-  Themen-Wiederholung entfällt. Statt der Übungseinheitsnummer zeigt der Export
-  die **abgedeckten Lerneinheiten** (z. B. "Lerneinheit 1 bis 2" bzw. "LE 1–2").
-  Im Kurs lassen sich über **„Alle exportieren …"** alle oder **nur ausgewählte
-  Trainingspläne** (Teilauswahl per Checkbox, mit **„Alle auswählen"** und
-  **„Alle zukünftigen (ab heute)"** als Auswahl-Helfer) exportieren – als PDF
-  (eine Seite je Plan) oder als **ein langes PNG-Bild** (alle Seiten
-  untereinander, getrennt durch eine gestrichelte Trennlinie).
-  **Dateinamen**: `Kursplan_NAME_JAHR` für Kurs-Exporte,
-  `Trainingsplan_KURS_JAHR_NAME` für Einzelpläne.
+- **Export und Druck**: Pläne und Kurse lassen sich direkt aus der WebUI
+  drucken. PDF (A4 quer) und PNG sind weiterhin verfügbar; zusätzlich gibt es
+  **Thermo-Exporte mit 55 mm oder 80 mm Papierbreite** als PDF und PNG sowie
+  einen **Kurzexport** mit nur Beschreibung, Material und Bemerkungen. Im Kurs
+  können über **„Alle exportieren …"** alle oder ausgewählte Trainingspläne
+  exportiert werden. **Dateinamen**: `Kursplan_NAME_JAHR` für Kurs-Exporte,
+  `Trainingsplan_KURS_JAHR_NAME` für Einzelpläne; Kurz- und Thermovarianten
+  erhalten einen zusätzlichen Namenszusatz.
+- **JSON-Backup und Re-Import**: Einzelne Kurse, der gesamte Übungs-/Materialkatalog
+  und – für Administratoren – alle Trainingsdaten können als JSON exportiert
+  und über die entsprechenden Importseiten wieder eingelesen werden. Die
+  Dokumente enthalten Ordner, Kurse, Pläne, Übungen, Materialien, Kategorien
+  und Tags, aber keine Passwörter, Sessions, Freigaben oder OIDC-Einstellungen.
 - **Duplizieren**: Kurse (inkl. aller Trainingspläne, neuer Besitzer ist der
   aktuelle Nutzer, ohne Freigaben), einzelne Trainingspläne (im selben Kurs,
   ans Ende sortiert) und Katalogübungen (inkl. Tags und Materialanforderungen)
@@ -67,7 +51,7 @@ bereits aufgerufene Pläne).
 - **Benutzerbezogene Kurse**: Jeder Benutzer kann eigene Kurse und Trainingspläne
   erstellen. Kurse lassen sich freigeben
   - für einzelne Benutzer: **Ansehen** (nur Webansicht) / **Export**
-    (Ansehen + PDF/PNG-Download) / **Bearbeiter**
+    (Ansehen + Datei-Download) / **Bearbeiter**
   - für **Berechtigungsgruppen** (verwaltet von Admins/Kursadmins unter
     „Gruppen" im Menü)
   - für alle Benutzer auf einmal (Buttons "Allen Ansehen/Export/Bearbeiter
@@ -243,8 +227,8 @@ app/
   auth.py             Sessions, Passwörter, Rollen, CSRF
   oidc.py             OIDC (Discovery, PKCE, Token-Exchange, Userinfo)
   helpers.py          Tags, Ordnerbaum
-  routes/             main, auth, folders, courses, plans, exercises, users
-  exports/            PDF (reportlab), PNG (pymupdf + pillow)
+  routes/             main, auth, folders, courses, plans, exercises, users, data
+  exports/            PDF/PNG, Thermo-Layouts und JSON-Backups
   templates/          Jinja2-Templates (deutsch)
   static/             CSS, JS, Service Worker (Offline), Manifest
 wsgi.py               Waitress-Start

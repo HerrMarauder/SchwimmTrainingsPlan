@@ -36,6 +36,7 @@ def init_db(app):
     conn.row_factory = sqlite3.Row
     try:
         conn.executescript(script)
+        conn.execute("DROP TABLE IF EXISTS ip_rules")
         _ensure_column(conn, "users", "color_scheme", "TEXT NOT NULL DEFAULT ''")
         _migrate_users_role(conn)
         _migrate_course_shares(conn)

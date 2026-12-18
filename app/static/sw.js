@@ -1,6 +1,6 @@
 // Cache-Version: bei jeder Aenderung statischer Assets (style.css/app.js/
 // sw-Verhalten) um +1 erhoehen, damit alle Clients beim Start neu laden
-const CACHE = "schwimmplaner-v12";
+const CACHE = "schwimmplaner-v13";
 const APP_SHELL = [
   "/static/style.css",
   "/static/app.js",
@@ -36,8 +36,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
   if (!standaloneMode) return; // Browser: nichts cachen, nichts aus dem Cache
 
-  // Export-Downloads nicht cachen
-  if (url.pathname.includes("/export.")) return;
+  // Export-Downloads und Importseiten nicht cachen
+  if (url.pathname.includes("/export.") || url.pathname.includes("/import")) return;
 
   // Trainingspläne und Kurse: network first, fallback cache, zuletzt offline-Seite
   if (

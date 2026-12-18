@@ -21,9 +21,13 @@
     <h2>OIDC-Anmeldung</h2>
     <p class="muted">PocketID / OpenID Connect konfigurieren{% if oidc_configured %} (Discovery vorhanden){% endif %}</p>
   </a>
-  <a class="card admin-card" href="{{ url_for('admin.ip_rules') }}">
-    <h2>IP-Zugriff</h2>
-    <p class="muted">Anmeldung nach IP-Adresse einschränken (z. B. Admin nur aus dem lokalen Netz)</p>
+  <a class="card admin-card" href="{{ url_for('data.export_full') }}">
+    <h2>Gesamtdaten Export</h2>
+    <p class="muted">Kurse, Pläne und Kataloge als JSON-Datei herunterladen</p>
+  </a>
+  <a class="card admin-card" href="{{ url_for('data.import_full') }}">
+    <h2>Gesamtdaten Import</h2>
+    <p class="muted">Eine zuvor exportierte JSON-Datei wieder importieren</p>
   </a>
 </section>
 

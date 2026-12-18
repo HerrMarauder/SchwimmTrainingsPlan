@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} – Schwimmplaner{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="muted">{{ description }}</p>
+<p class="muted">Beim Import werden Kurse, Pläne und Übungen als neue Datensätze angelegt. Vorhandene Ordner, Kategorien, Materialien und Tags mit gleichem Namen werden wiederverwendet. Zugangsdaten und Sessions werden nicht importiert.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="stack-form">
+  <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
+  <label>JSON-Datei
+    <input type="file" name="file" accept=".json,application/json" required>
+  </label>
+  <div class="row-actions">
+    <button class="btn btn-primary" type="submit">Importieren</button>
+    {% if kind == 'course' %}<a class="btn" href="{{ url_for('courses.index') }}">Abbrechen</a>{% elif kind == 'catalog' %}<a class="btn" href="{{ url_for('exercises.index') }}">Abbrechen</a>{% else %}<a class="btn" href="{{ url_for('admin.dashboard') }}">Abbrechen</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

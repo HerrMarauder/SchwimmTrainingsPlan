@@ -6,6 +6,11 @@
   <div>
     <button class="btn" id="sync-all-offline" type="button" title="Als installierte App (PWA): alle für dich sichtbaren Kurse und Pläne offline speichern. Im Browser: Daten einmalig neu vom Server laden.">🔄 Sync</button>
     <a class="btn btn-primary" href="{{ url_for('courses.create', folder=current_folder or '') }}">+ Neuer Kurs</a>
+    {% if g.user.role != 'viewer' %}<a class="btn" href="{{ url_for('data.import_course') }}">Kurs importieren</a>{% endif %}
+    {% if g.user.role == 'admin' %}
+    <a class="btn" href="{{ url_for('data.export_full') }}">Gesamtdaten Export</a>
+    <a class="btn" href="{{ url_for('data.import_full') }}">Gesamtdaten Import</a>
+    {% endif %}
     {% if g.user.role != 'viewer' %}<a class="btn" href="{{ url_for('folders.create', parent=current_folder or '') }}">+ Neuer Ordner</a>{% endif %}
   </div>
 </div>

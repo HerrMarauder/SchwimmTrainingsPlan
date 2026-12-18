@@ -1,4 +1,3 @@
-import json
 import math
 
 from flask import Blueprint, Response, g, redirect, render_template, request, url_for
@@ -7,6 +6,7 @@ from ..auth import login_required
 from ..db import get_db
 from ..exports.pdf import render_course_pdf, render_plan_pdf
 from ..exports.png import PNG_MIMETYPE, pdf_to_png
+from ..exports.thermal import render_thermal_pdf
 from ..helpers import (
     format_le,
     le_deviation_pct,
@@ -60,7 +60,7 @@ def _scope_exercises(db, unit_type, plan_id=None):
 
 def _catalog_data(db, unit_type="praxis", plan_id=None):
     """Katalog fuer das Auswahl-Modal im Plan-Editor: alle Felder plus
-    Materialnamen, als JSON-Map id -> Übung (clientseitiges Einfügen)."""
+    Materialnamen, als Map id -> Übung (clientseitiges Einfügen)."""
     data = {}
     where = _scope_condition(unit_type)
     params = []
@@ -82,7 +82,7 @@ def _catalog_data(db, unit_type="praxis", plan_id=None):
         entry = dict(row)
         entry["material_names"] = ", ".join(m["name"] for m in mats)
         data[str(row["id"])] = entry
-    return json.dumps(data, ensure_ascii=False)
+    return data
 
 
 @bp.route("/courses/<int:course_id>/plans/new", methods=["GET", "POST"])
@@ -547,21 +547,47 @@ def _export_filename(prefix: str, parts, ext: str) -> str:
     return "_".join(c for c in comps if c) + f".{ext}"
 
 
-def _plan_pdf_bytes(db, plan) -> bytes:
-    # Gemeinsame PDF-Erzeugung fuer Einzelplan-Exporte (pdf + png)
+def _export_options(source):
+    layout = source.get("layout", "standard")
+    if layout not in ("standard", "short"):
+        layout = "standard"
+    paper = source.get("paper", "a4")
+    if paper not in ("a4", "55", "80"):
+        paper = "a4"
+    return layout, paper
+
+
+def _export_parts(parts, layout, paper):
+    result = list(parts)
+    if layout == "short":
+        result.append("Kurz")
+    if paper != "a4":
+        result.append(f"Thermo{paper}mm")
+    return result
+
+
+def _plan_pdf_bytes(db, plan, layout="standard", paper="a4") -> bytes:
     course = db.execute(
-        "SELECT le_minutes FROM courses WHERE id = ?", (plan["course_id"],)
+        "SELECT * FROM courses WHERE id = ?", (plan["course_id"],)
     ).fetchone()
     labels = _le_labels(db, plan["course_id"], course["le_minutes"] if course else 45)
-    le_full, _le_short = labels.get(plan["id"], ("", ""))
+    le_full, le_short = labels.get(plan["id"], ("", ""))
     items = _export_items(db, plan["id"])
+    if layout == "short" or paper != "a4":
+        return render_thermal_pdf(
+            course, [(plan, items, le_full, le_short)], width_mm=int(paper) if paper != "a4" else "a4",
+            short=layout == "short", single_plan=True,
+        )
     return render_plan_pdf(plan, items, le_full, _course_footer(db, plan["course_id"]))
 
 
-def _course_pdf_bytes(db, course, plans_with_items=None) -> bytes:
-    # Gemeinsame PDF-Erzeugung fuer Kurs-Exporte; ohne Auswahl alle Plaene
+def _course_pdf_bytes(db, course, plans_with_items=None, layout="standard", paper="a4") -> bytes:
     if plans_with_items is None:
         plans_with_items = _plans_with_items(db, course["id"], course["le_minutes"])
+    if layout == "short" or paper != "a4":
+        return render_thermal_pdf(
+            course, plans_with_items, width_mm=int(paper) if paper != "a4" else "a4", short=layout == "short"
+        )
     return render_course_pdf(course, plans_with_items)
 
 
@@ -582,24 +608,30 @@ def export_pdf(plan_id: int):
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
+    layout, paper = _export_options(request.args)
     filename = _export_filename(
-        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "pdf"
+        "Trainingsplan",
+        _export_parts([plan["course_title"], plan["course_year"], plan["title"]], layout, paper),
+        "pdf",
     )
-    return _export_response(_plan_pdf_bytes(db, plan), filename, "pdf")
+    return _export_response(_plan_pdf_bytes(db, plan, layout, paper), filename, "pdf")
 
 
 @bp.route("/plans/<int:plan_id>/export.png")
 @login_required
 def export_png(plan_id: int):
-    # Bild-Export parallel zur PDF: PDF-Layout gerendert als PNG-Bild
     db = get_db()
     plan, error = load_plan(db, plan_id, PERM_EXPORT)
     if error:
         return error
+    layout, paper = _export_options(request.args)
     filename = _export_filename(
-        "Trainingsplan", [plan["course_title"], plan["course_year"], plan["title"]], "png"
+        "Trainingsplan",
+        _export_parts([plan["course_title"], plan["course_year"], plan["title"]], layout, paper),
+        "png",
     )
-    return _export_response(pdf_to_png(_plan_pdf_bytes(db, plan)), filename, "png")
+    data = _plan_pdf_bytes(db, plan, layout, paper)
+    return _export_response(pdf_to_png(data), filename, "png")
 
 
 @bp.route("/courses/<int:course_id>/export.pdf")
@@ -609,8 +641,11 @@ def export_course_pdf(course_id: int):
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
-    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "pdf")
-    return _export_response(_course_pdf_bytes(db, course), filename, "pdf")
+    layout, paper = _export_options(request.args)
+    filename = _export_filename(
+        "Kursplan", _export_parts([course["title"], course["course_year"]], layout, paper), "pdf"
+    )
+    return _export_response(_course_pdf_bytes(db, course, layout=layout, paper=paper), filename, "pdf")
 
 
 @bp.route("/courses/<int:course_id>/export-selected", methods=["POST"])
@@ -625,6 +660,7 @@ def export_selected(course_id: int):
     fmt = request.form.get("format", "pdf")
     if fmt not in ("pdf", "png"):
         fmt = "pdf"
+    layout, paper = _export_options(request.form)
     ids = {
         int(v) for v in request.form.getlist("plan_ids")
         if str(v).strip().isdigit()
@@ -633,8 +669,10 @@ def export_selected(course_id: int):
     selected = [(p, items, f, s) for (p, items, f, s) in all_plans if p["id"] in ids]
     if not selected:
         selected = all_plans
-    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], fmt)
-    data = _course_pdf_bytes(db, course, selected)
+    filename = _export_filename(
+        "Kursplan", _export_parts([course["title"], course["course_year"]], layout, paper), fmt
+    )
+    data = _course_pdf_bytes(db, course, selected, layout, paper)
     if fmt == "png":
         data = pdf_to_png(data)
     return _export_response(data, filename, fmt)
@@ -643,10 +681,13 @@ def export_selected(course_id: int):
 @bp.route("/courses/<int:course_id>/export.png")
 @login_required
 def export_course_png(course_id: int):
-    # Kursplan als ein langes Bild (eine PDF-Seite unter der anderen)
     db = get_db()
     course, error = load_course(db, course_id, PERM_EXPORT)
     if error:
         return error
-    filename = _export_filename("Kursplan", [course["title"], course["course_year"]], "png")
-    return _export_response(pdf_to_png(_course_pdf_bytes(db, course)), filename, "png")
+    layout, paper = _export_options(request.args)
+    filename = _export_filename(
+        "Kursplan", _export_parts([course["title"], course["course_year"]], layout, paper), "png"
+    )
+    data = _course_pdf_bytes(db, course, layout=layout, paper=paper)
+    return _export_response(pdf_to_png(data), filename, "png")

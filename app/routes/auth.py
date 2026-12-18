@@ -18,7 +18,6 @@ from ..auth import (
     set_session_cookie,
     verify_password,
 )
-from ..iprules import login_allowed
 from ..db import get_db
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -36,14 +35,11 @@ def login():
             (username,),
         ).fetchone()
         if user is not None and verify_password(password, user["password_hash"]):
-            # IP-Zugriffsregeln (falls fuer den Account aktiviert) pruefen
-            if login_allowed(db, user):
-                token, _csrf = create_session(user["id"])
-                dest = _safe_next()
-                resp = redirect(dest)
-                set_session_cookie(resp, token)
-                return resp
-            error = "Anmeldung von dieser IP-Adresse nicht erlaubt."
+            token, _csrf = create_session(user["id"])
+            dest = _safe_next()
+            resp = redirect(dest)
+            set_session_cookie(resp, token)
+            return resp
         else:
             error = "Benutzername oder Passwort falsch."
     return render_template(
@@ -169,13 +165,6 @@ def oidc_callback():
     elif not user["active"]:
         return render_template("login.html", error="Konto deaktiviert.", oidc_enabled=True)
 
-    # IP-Zugriffsregeln (falls fuer den Account aktiviert) pruefen
-    if not login_allowed(db, user):
-        return render_template(
-            "login.html",
-            error="Anmeldung von dieser IP-Adresse nicht erlaubt.",
-            oidc_enabled=True,
-        )
     token, _csrf = create_session(user["id"])
     resp = redirect(row["return_to"] or "/")
     set_session_cookie(resp, token)
