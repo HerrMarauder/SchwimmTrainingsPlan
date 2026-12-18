@@ -5,7 +5,7 @@ services:
     container_name: schwimmplaner
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "8085:8080"
     environment:
       # Pflicht – mindestens 32 Zeichen, z. B. erzeugt mit: openssl rand -hex 32
       SECRET_KEY: ${SECRET_KEY:?Bitte SECRET_KEY setzen (mind. 32 Zeichen) }
@@ -21,7 +21,4 @@ services:
       SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-2}
       URL_SCHEME: ${URL_SCHEME:-http}
     volumes:
-      - schwimmplaner-data:/data
-
-volumes:
-  schwimmplaner-data:
+      - ./schwimmplaner-data:/data
