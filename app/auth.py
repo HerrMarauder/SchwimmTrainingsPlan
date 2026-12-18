@@ -114,7 +114,7 @@ def load_session() -> None:
 
 
 def set_session_cookie(resp, token: str) -> None:
-    secure = request.is_secure or request.headers.get("X-Forwarded-Proto") == "https"
+    secure = request.is_secure
     resp.set_cookie(
         current_app.config["AUTH_COOKIE_NAME"],
         token,

@@ -10,12 +10,19 @@
 <div class="page-head">
   <h1>{{ plan.title }}{% if theory %} <span class="badge-muted">Theorie</span>{% endif %}</h1>
   <div>
+    <button type="button" class="btn" data-print>Drucken</button>
     <a class="btn btn-primary" href="{{ url_for('plans.train', plan_id=plan.id) }}">
       <svg class="ico-inline"><use href="#i-play"/></svg> Trainingsmodus</a>
     {% if can_export %}
-    <button type="button" class="btn btn-ico" data-export-open title="Exportieren (PDF/PNG)" aria-label="Exportieren"
+    <button type="button" class="btn btn-ico" data-export-open title="Exportieren (A4, Kurz, Thermo)" aria-label="Exportieren"
             data-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id) }}"
-            data-png-url="{{ url_for('plans.export_png', plan_id=plan.id) }}"><svg><use href="#i-export"/></svg></button>
+            data-png-url="{{ url_for('plans.export_png', plan_id=plan.id) }}"
+            data-short-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id, layout='short') }}"
+            data-short-png-url="{{ url_for('plans.export_png', plan_id=plan.id, layout='short') }}"
+            data-thermal55-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id, paper='55') }}"
+            data-thermal55-png-url="{{ url_for('plans.export_png', plan_id=plan.id, paper='55') }}"
+            data-thermal80-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id, paper='80') }}"
+            data-thermal80-png-url="{{ url_for('plans.export_png', plan_id=plan.id, paper='80') }}"><svg><use href="#i-export"/></svg></button>
     {% endif %}
     <form class="inline" method="post" action="{{ url_for('plans.duplicate', plan_id=plan.id) }}">
       <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
@@ -96,15 +103,5 @@
 </table>
   </div>
 
-{% if can_export %}
-<dialog id="export-modal" class="modal">
-  <h2>Exportieren</h2>
-  <p class="muted">Format für den Export wählen:</p>
-  <div class="row-actions">
-    <a class="btn btn-primary" data-export-link="pdf" href="#">PDF</a>
-    <a class="btn btn-primary" data-export-link="png" href="#">PNG</a>
-    <button type="button" class="btn" data-export-close>Abbrechen</button>
-  </div>
-</dialog>
-{% endif %}
+{% if can_export %}{% include "_export_modal.html" %}{% endif %}
 {% endblock %}

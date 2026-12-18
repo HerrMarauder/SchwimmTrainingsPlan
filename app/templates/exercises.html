@@ -3,9 +3,13 @@
 {% block content %}
 <div class="page-head">
   <h1>Übungskatalog</h1>
-  {% if g.user.role != 'viewer' %}
-  <a class="btn btn-primary" href="{{ url_for('exercises.create') }}">+ Neue Übung</a>
-  {% endif %}
+  <div>
+    <a class="btn" href="{{ url_for('data.export_catalog') }}">Katalog Export (JSON)</a>
+    {% if g.user.role != 'viewer' %}
+    <a class="btn" href="{{ url_for('data.import_catalog') }}">Katalog Import</a>
+    <a class="btn btn-primary" href="{{ url_for('exercises.create') }}">+ Neue Übung</a>
+    {% endif %}
+  </div>
 </div>
 
 <div class="tabbar">

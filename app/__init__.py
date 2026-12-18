@@ -28,7 +28,7 @@ def create_app() -> Flask:
             app.config["SECRET_KEY"] = key
     # Validierung nach dem Fallback: schwache/geerbte SECRET_KEYs ablehnen
     Config.validate(app.config["SECRET_KEY"])
-    app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
 
     init_db(app)
     _bootstrap_admin(app)
@@ -38,6 +38,7 @@ def create_app() -> Flask:
     from .routes.appearance import bp as appearance_bp
     from .routes.auth import bp as auth_bp
     from .routes.courses import bp as courses_bp
+    from .routes.data import bp as data_bp
     from .routes.exercises import bp as exercises_bp
     from .routes.folders import bp as folders_bp
     from .routes.groups import bp as groups_bp
@@ -54,6 +55,7 @@ def create_app() -> Flask:
     app.register_blueprint(folders_bp)
     app.register_blueprint(groups_bp)
     app.register_blueprint(courses_bp)
+    app.register_blueprint(data_bp)
     app.register_blueprint(plans_bp)
     app.register_blueprint(exercises_bp)
     app.register_blueprint(materials_bp)

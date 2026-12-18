@@ -134,6 +134,12 @@ document.addEventListener("DOMContentLoaded", () => {
   enablePointerSort(rowsContainer, ".row-group", ".drag-handle", renumber);
 });
 
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-print]").forEach((button) => {
+    button.addEventListener("click", () => window.print());
+  });
+});
+
 // ---------- Sortieren per Drag & Drop (Pointer-Events, touch-tauglich) ----------
 function enablePointerSort(container, itemSelector, handleSelector, onReorder) {
   // HTML5-DnD funktioniert auf Touch-Geräten nicht; daher Pointer-Events:
@@ -639,8 +645,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll("[data-export-open]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      modal.querySelector('[data-export-link="pdf"]').href = btn.dataset.pdfUrl || "#";
-      modal.querySelector('[data-export-link="png"]').href = btn.dataset.pngUrl || "#";
+      const urls = {
+        "pdf": btn.dataset.pdfUrl,
+        "png": btn.dataset.pngUrl,
+        "short-pdf": btn.dataset.shortPdfUrl,
+        "short-png": btn.dataset.shortPngUrl,
+        "thermal55-pdf": btn.dataset.thermal55PdfUrl,
+        "thermal55-png": btn.dataset.thermal55PngUrl,
+        "thermal80-pdf": btn.dataset.thermal80PdfUrl,
+        "thermal80-png": btn.dataset.thermal80PngUrl,
+      };
+      Object.entries(urls).forEach(([key, url]) => {
+        const link = modal.querySelector(`[data-export-link="${key}"]`);
+        if (link) link.href = url || "#";
+      });
       modal.showModal();
     });
   });

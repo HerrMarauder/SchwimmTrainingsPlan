@@ -8,10 +8,12 @@
 </p>
 <div class="page-head">
   <h1>{{ course.title }}</h1>
+  <button type="button" class="btn" data-print>Drucken</button>
   {% if can_export or can_edit %}
   <div>
     {% if can_export %}
     <button type="button" class="btn" data-bulk-export-open>Alle exportieren …</button>
+    <a class="btn" href="{{ url_for('data.export_course', course_id=course.id) }}">JSON Export</a>
     {% endif %}
     {% if can_edit %}
     <a class="btn btn-primary" href="{{ url_for('plans.create', course_id=course.id) }}">+ Trainingsplan (Lerneinheit)</a>
@@ -81,9 +83,15 @@
         <td class="actions">
           <a class="btn btn-small btn-primary btn-ico" href="{{ url_for('plans.train', plan_id=plan.id) }}" title="Vollbild-Trainingsmodus" aria-label="Trainingsmodus"><svg><use href="#i-play"/></svg></a>
           {% if can_export or can_edit %}
-          <button type="button" class="btn btn-small btn-ico" data-export-open title="Exportieren (PDF/PNG)" aria-label="Exportieren"
+          <button type="button" class="btn btn-small btn-ico" data-export-open title="Exportieren (A4, Kurz, Thermo)" aria-label="Exportieren"
                   data-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id) }}"
-                  data-png-url="{{ url_for('plans.export_png', plan_id=plan.id) }}"><svg><use href="#i-export"/></svg></button>
+                  data-png-url="{{ url_for('plans.export_png', plan_id=plan.id) }}"
+                  data-short-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id, layout='short') }}"
+                  data-short-png-url="{{ url_for('plans.export_png', plan_id=plan.id, layout='short') }}"
+                  data-thermal55-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id, paper='55') }}"
+                  data-thermal55-png-url="{{ url_for('plans.export_png', plan_id=plan.id, paper='55') }}"
+                  data-thermal80-pdf-url="{{ url_for('plans.export_pdf', plan_id=plan.id, paper='80') }}"
+                  data-thermal80-png-url="{{ url_for('plans.export_png', plan_id=plan.id, paper='80') }}"><svg><use href="#i-export"/></svg></button>
           {% endif %}
           <form class="inline" method="post" action="{{ url_for('plans.duplicate', plan_id=plan.id) }}">
             <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
@@ -261,15 +269,7 @@
 {% endif %}
 
 {% if can_export or can_edit %}
-<dialog id="export-modal" class="modal">
-  <h2>Exportieren</h2>
-  <p class="muted">Format für den Export wählen:</p>
-  <div class="row-actions">
-    <a class="btn btn-primary" data-export-link="pdf" href="#">PDF</a>
-    <a class="btn btn-primary" data-export-link="png" href="#">PNG</a>
-    <button type="button" class="btn" data-export-close>Abbrechen</button>
-  </div>
-</dialog>
+{% include "_export_modal.html" %}
 
 <dialog id="bulk-export-modal" class="modal">
   <h2>Kurs exportieren</h2>
@@ -278,8 +278,21 @@
     <input type="hidden" name="csrf_token" value="{{ g.csrf_token }}">
     <label class="inline-label">Format
       <select name="format">
-        <option value="pdf">PDF (eine Seite je Plan)</option>
-        <option value="png">PNG (ein langes Bild)</option>
+        <option value="pdf">PDF</option>
+        <option value="png">PNG</option>
+      </select>
+    </label>
+    <label class="inline-label">Layout
+      <select name="layout">
+        <option value="standard">Standard</option>
+        <option value="short">Kurz: Beschreibung, Material, Bemerkungen</option>
+      </select>
+    </label>
+    <label class="inline-label">Papier
+      <select name="paper">
+        <option value="a4">A4</option>
+        <option value="55">Thermopapier 55 mm</option>
+        <option value="80">Thermopapier 80 mm</option>
       </select>
     </label>
     <div class="bulk-selectors">
